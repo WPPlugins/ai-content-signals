@@ -1,0 +1,192 @@
+/** AI Content Signals AyudaWP - Admin Styles
+ * Styles for the plugin's admin settings page
+ * @package AIContentSignals
+ * @since 1.0.0
+ */
+
+
+.ayudawp-acs-settings h2 {
+    margin-top: 30px;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 10px;
+}
+
+.ayudawp-acs-settings h3 {
+    margin-top: 20px;
+}
+
+.ayudawp-acs-bots-table {
+    margin-top: 15px;
+}
+
+.ayudawp-acs-bots-table th {
+    font-weight: 600;
+    background-color: #f6f7f7;
+}
+
+.ayudawp-acs-bots-table td {
+    padding: 10px;
+    vertical-align: middle;
+}
+
+.ayudawp-acs-bots-table code {
+    font-size: 0.9em;
+    color: #666;
+}
+
+.ayudawp-acs-bots-table select {
+    width: 100%;
+    max-width: 150px;
+}
+
+.ayudawp-acs-custom-bot-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 10px;
+    background-color: #f9f9f9;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+.ayudawp-acs-custom-bot-row input[type="text"] {
+    flex: 1;
+    min-width: 200px;
+}
+
+.ayudawp-acs-custom-bot-row select {
+    min-width: 140px;
+}
+
+.ayudawp-acs-custom-bot-row .ayudawp-acs-remove-bot {
+    background-color: #dc3232;
+    border-color: #dc3232;
+    color: #fff;
+}
+
+.ayudawp-acs-custom-bot-row .ayudawp-acs-remove-bot:hover {
+    background-color: #c62d2d;
+    border-color: #c62d2d;
+}
+
+#ayudawp-acs-add-bot {
+    margin-top: 10px;
+    margin-bottom: 20px;
+}
+
+.ayudawp-acs-settings .submit {
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #ddd;
+}
+
+/* Preview textarea */
+.ayudawp-acs-settings textarea.code {
+    font-family: Consolas, Monaco, monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    background-color: #f5f5f5;
+    border: 1px solid #ddd;
+    padding: 15px;
+}
+
+/* Notice adjustments */
+.ayudawp-acs-settings .notice {
+    margin: 15px 0;
+}
+
+/* Responsive adjustments */
+@media screen and (max-width: 782px) {
+    .ayudawp-acs-custom-bot-row {
+        flex-wrap: wrap;
+    }
+    
+    .ayudawp-acs-custom-bot-row input[type="text"],
+    .ayudawp-acs-custom-bot-row select {
+        width: 100%;
+        min-width: 0;
+    }
+    
+    .ayudawp-acs-bots-table {
+        overflow-x: auto;
+        display: block;
+    }
+}
+
+/* Promotional box */
+.ayudawp-acs-promo-box {
+    background: #f8f9fa;
+    border: 1px solid #ddd;
+    border-left: 4px solid #2271b1;
+    border-radius: 4px;
+    padding: 0;
+    margin: 30px 0 20px 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.ayudawp-acs-promo-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 25px;
+    gap: 30px;
+}
+
+.ayudawp-acs-promo-text {
+    flex: 1;
+}
+
+.ayudawp-acs-promo-text h3 {
+    margin: 0 0 8px 0;
+    color: #1d2327;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.ayudawp-acs-promo-text p {
+    margin: 0;
+    color: #50575e;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.ayudawp-acs-promo-cta {
+    flex-shrink: 0;
+}
+
+.ayudawp-acs-promo-cta .button-hero {
+    padding: 10px 24px;
+    height: auto;
+    font-size: 14px;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.ayudawp-acs-promo-cta .button-hero:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive promotional box */
+@media screen and (max-width: 782px) {
+    .ayudawp-acs-promo-content {
+        flex-direction: column;
+        text-align: center;
+        padding: 20px;
+        gap: 20px;
+    }
+    
+    .ayudawp-acs-promo-text h3 {
+        font-size: 16px;
+    }
+    
+    .ayudawp-acs-promo-cta {
+        width: 100%;
+    }
+    
+    .ayudawp-acs-promo-cta .button-hero {
+        width: 100%;
+        text-align: center;
+    }
+}

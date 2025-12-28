@@ -2,9 +2,9 @@
 Contributors: fernandot, ayudawp
 Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.0
-Tested up to: 6.8
+Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,6 +114,9 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Changelog ==
 
+= 1.0.1 =
+* Tested up to WordPress 6.9
+
 = 1.0.0 =
 * Initial release
 * Global Content Signals settings
@@ -127,6 +130,9 @@ No! The plugin handles everything automatically. Just configure your preferences
 * Status notifications for file permissions
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Plugin tested with WordPress 6.9 (and it works)
 
 = 1.0.0 =
 Initial release of AI Content Signals. Control how AI crawlers use your content with Content Signals in your robots.txt.

@@ -3,7 +3,7 @@
  * Plugin Name: AI Content Signals
  * Plugin URI: https://servicios.ayudawp.com
  * Description: Add Content Signals to your robots.txt to control how AI crawlers can use your content. Configure signals for search indexing, AI input, and AI training.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Fernando Tellado
  * Author URI: https://ayudawp.com
  * Text Domain: ai-content-signals
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('AYUDAWP_ACS_VERSION', '1.0.0');
+define('AYUDAWP_ACS_VERSION', '1.0.1');
 define('AYUDAWP_ACS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('AYUDAWP_ACS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('AYUDAWP_ACS_PLUGIN_BASENAME', plugin_basename(__FILE__));

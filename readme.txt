@@ -4,7 +4,7 @@ Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,7 +29,7 @@ Content Signals is an extension to the robots.txt standard created by Cloudflare
 * Configure specific settings for individual AI bots (GPTBot, ClaudeBot, PerplexityBot, etc.)
 * Add custom bot User-Agents
 * Supports both physical and virtual robots.txt files
-* **Option to create physical robots.txt with basic WordPress rules**
+* Option to create physical robots.txt with basic WordPress rules
 * Preview generated Content Signals before applying
 * Optional legal text with EU Directive reference
 * Works with existing robots.txt from SEO plugins
@@ -37,15 +37,20 @@ Content Signals is an extension to the robots.txt standard created by Cloudflare
 
 **Supported Bots**
 
-The plugin includes predefined settings for major AI crawlers:
+The plugin includes predefined settings for 25 major AI crawlers:
 
-* OpenAI GPTBot and ChatGPT-User
-* Anthropic ClaudeBot and Claude-Web
-* Perplexity Bot
-* Google Extended (Bard/Gemini)
-* Common Crawl Bot
-* Meta/Facebook Bot
-* And many more...
+* OpenAI GPTBot, OAI-SearchBot, and ChatGPT-User
+* Anthropic ClaudeBot, Claude-Web, and anthropic-ai
+* Perplexity Bot and Perplexity-User
+* Google Extended (Gemini) and GoogleOther
+* Amazon Bot
+* Apple Extended
+* Meta/Facebook Bot and meta-externalagent
+* DuckDuckGo DuckAssistBot
+* Allen Institute AI2Bot
+* Mistral AI
+* ByteDance Bytespider
+* Common Crawl, Cohere AI, Diffbot, You.com Bot, and more
 
 **Important Notice**
 
@@ -68,7 +73,7 @@ The plugin will detect your physical robots.txt file and append Content Signals 
 
 = Can the plugin create a robots.txt file if I don't have one? =
 
-Yes! Since version 1.0.0, you can enable the option "Create physical robots.txt file if it doesn't exist" in the settings. This will create a basic robots.txt with standard WordPress rules plus your Content Signals.
+Yes! You can enable the option "Create physical robots.txt file if it doesn't exist" in the settings. This will create a basic robots.txt with standard WordPress rules plus your Content Signals.
 
 = What rules are included in the automatically created robots.txt? =
 
@@ -114,6 +119,16 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Changelog ==
 
+= 1.1.0 =
+* Added 8 new AI bots: OAI-SearchBot, Perplexity-User, Amazonbot, meta-externalagent, DuckAssistBot, AI2Bot, MistralAI-User, and Timpibot
+* Replaced static promotional box with dynamic banner showing random AyudaWP plugins and services
+* Improved code quality: replaced echo esc_html__() with esc_html_e() throughout
+* Removed inline styles in favor of CSS classes
+* Added capability check to admin notices
+* Unified null coalescing operator usage across all files
+* Removed unnecessary Domain Path header
+* General code cleanup and WordPress Coding Standards improvements
+
 = 1.0.1 =
 * Tested up to WordPress 6.9
 
@@ -131,8 +146,26 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Upgrade Notice ==
 
+= 1.1.0 =
+New AI bots added (OAI-SearchBot, Amazonbot, DuckAssistBot, MistralAI-User and more), code quality improvements, and dynamic promotional banner.
+
 = 1.0.1 =
 Plugin tested with WordPress 6.9 (and it works)
 
 = 1.0.0 =
 Initial release of AI Content Signals. Control how AI crawlers use your content with Content Signals in your robots.txt.
+
+== Support ==
+
+Need help or have suggestions?
+
+* [Official website](https://servicios.ayudawp.com)
+* [WordPress support forum](https://wordpress.org/support/plugin/ai-content-signals/)
+* [YouTube channel](https://www.youtube.com/AyudaWordPressES)
+* [Documentation and tutorials](https://ayudawp.com)
+
+Love the plugin? Please leave us a [5-star review](https://wordpress.org/support/plugin/ai-content-signals/reviews/#new-post) and help spread the word!
+
+== About AyudaWP.com ==
+
+We are specialists in WordPress security, SEO, and performance optimization plugins. We create tools that solve real problems for WordPress site owners while maintaining the highest coding standards and accessibility requirements.

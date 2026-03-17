@@ -19,10 +19,10 @@ if (is_multisite()) {
     global $wpdb;
 
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-    $blog_ids = $wpdb->get_col("SELECT blog_id FROM $wpdb->blogs");
+    $ayudawp_acs_blog_ids = $wpdb->get_col( "SELECT blog_id FROM $wpdb->blogs" );
 
-    foreach ($blog_ids as $blog_id) {
-        switch_to_blog($blog_id);
+    foreach ( $ayudawp_acs_blog_ids as $ayudawp_acs_blog_id ) {
+        switch_to_blog( $ayudawp_acs_blog_id );
         delete_option('ayudawp_acs_settings');
         delete_transient('ayudawp_acs_robots_cache');
         restore_current_blog();

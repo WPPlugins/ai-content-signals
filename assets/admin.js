@@ -39,6 +39,13 @@
         $(document).on('click', '.ayudawp-acs-remove-bot', function() {
             $(this).closest('.ayudawp-acs-custom-bot-row').remove();
         });
+
+        // Confirm restore defaults
+        $('#ayudawp-acs-restore-form').on('submit', function(e) {
+            if ( ! confirm( ayudawpAcsL10n.confirmRestore ) ) {
+                e.preventDefault();
+            }
+        });
         
     });
 

@@ -55,8 +55,8 @@ function ayudawp_acs_sanitize_settings( $input ) {
 		'global_search'          => isset( $input['global_search'] ) ? sanitize_text_field( $input['global_search'] ) : ( $current_settings['global_search'] ?? 'yes' ),
 		'global_ai_input'        => isset( $input['global_ai_input'] ) ? sanitize_text_field( $input['global_ai_input'] ) : ( $current_settings['global_ai_input'] ?? 'yes' ),
 		'global_ai_train'        => isset( $input['global_ai_train'] ) ? sanitize_text_field( $input['global_ai_train'] ) : ( $current_settings['global_ai_train'] ?? 'yes' ),
-		'include_legal_text'     => isset( $input['include_legal_text'] ) ? 'yes' : 'no',
-		'create_physical_robots' => isset( $input['create_physical_robots'] ) ? 'yes' : 'no',
+		'include_legal_text'     => ( isset( $input['include_legal_text'] ) && 'yes' === $input['include_legal_text'] ) ? 'yes' : 'no',
+		'create_physical_robots' => ( isset( $input['create_physical_robots'] ) && 'yes' === $input['create_physical_robots'] ) ? 'yes' : 'no',
 		'bot_settings'           => array(),
 		'custom_bots'            => array(),
 	);
@@ -135,6 +135,7 @@ function ayudawp_acs_admin_assets( $hook ) {
 			'aiTrainYes'              => __( 'AI Train: Yes', 'ai-content-signals' ),
 			'aiTrainNo'               => __( 'AI Train: No', 'ai-content-signals' ),
 			'remove'                  => __( 'Remove', 'ai-content-signals' ),
+			'confirmRestore'          => __( 'Are you sure you want to restore all settings to their default values? This cannot be undone.', 'ai-content-signals' ),
 		)
 	);
 }
@@ -146,7 +147,7 @@ add_action( 'admin_enqueue_scripts', 'ayudawp_acs_admin_assets' );
  * @return array Associative array of bot_key => bot_label.
  */
 function ayudawp_acs_get_predefined_bots() {
-	return array(
+	$bots = array(
 		'GPTBot'           => 'OpenAI GPTBot',
 		'OAI-SearchBot'    => 'OpenAI Search Bot',
 		'ChatGPT-User'     => 'ChatGPT User Agent',
@@ -172,7 +173,22 @@ function ayudawp_acs_get_predefined_bots() {
 		'Omgilibot'        => 'Omgili Bot',
 		'YouBot'           => 'You.com Bot',
 		'Timpibot'         => 'Timpi Bot',
+		'DeepSeekBot'      => 'DeepSeek AI',
+		'GrokBot'          => 'xAI Grok',
+		'PanguBot'         => 'Huawei Pangu',
 	);
+
+	/**
+	 * Filter the predefined bots list.
+	 *
+	 * Allows other plugins or themes to add or remove bots
+	 * from the predefined list without modifying plugin code.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param array $bots Associative array of bot_key => bot_label.
+	 */
+	return apply_filters( 'ayudawp_acs_predefined_bots', $bots );
 }
 
 /**
@@ -285,7 +301,7 @@ function ayudawp_acs_settings_page() {
 
 	?>
 	<div class="wrap ayudawp-acs-settings">
-		<h1><?php esc_html_e( 'AI Content Signals Settings', 'ai-content-signals' ); ?></h1>
+		<h1><span class="dashicons dashicons-flag ayudawp-acs-title-icon"></span><?php esc_html_e( 'AI Content Signals Settings', 'ai-content-signals' ); ?></h1>
 		<p><?php esc_html_e( 'Configure how AI crawlers can use your content by setting Content Signals in your robots.txt file.', 'ai-content-signals' ); ?></p>
 
 		<form method="post" action="options.php">
@@ -453,6 +469,47 @@ function ayudawp_acs_settings_page() {
 		<p class="description"><?php esc_html_e( 'Preview of the Content Signals code that will be added to your robots.txt file.', 'ai-content-signals' ); ?></p>
 
 		<textarea readonly rows="20" class="large-text code"><?php echo esc_textarea( ayudawp_acs_generate_preview() ); ?></textarea>
+
+		<!-- Backup & Restore Section -->
+		<h2><?php esc_html_e( 'Backup & Restore', 'ai-content-signals' ); ?></h2>
+		<p class="description"><?php esc_html_e( 'Export your configuration for backup or migration, import a previously exported file, or restore all settings to their default values.', 'ai-content-signals' ); ?></p>
+
+		<div class="ayudawp-acs-export-import">
+			<div class="ayudawp-acs-export-box">
+				<h3><?php esc_html_e( 'Export', 'ai-content-signals' ); ?></h3>
+				<p><?php esc_html_e( 'Download a JSON file with all your current settings, including global configuration, individual bot settings, and custom bots.', 'ai-content-signals' ); ?></p>
+				<?php
+				$export_url = wp_nonce_url(
+					admin_url( 'options-general.php?page=ai-content-signals&ayudawp_acs_export=1' ),
+					'ayudawp_acs_export'
+				);
+				?>
+				<a href="<?php echo esc_url( $export_url ); ?>" class="button button-primary"><?php esc_html_e( 'Export settings', 'ai-content-signals' ); ?></a>
+			</div>
+
+			<div class="ayudawp-acs-import-box">
+				<h3><?php esc_html_e( 'Import', 'ai-content-signals' ); ?></h3>
+				<p><?php esc_html_e( 'Upload a previously exported JSON file to restore settings. This will overwrite your current configuration.', 'ai-content-signals' ); ?></p>
+				<form method="post" enctype="multipart/form-data">
+					<?php wp_nonce_field( 'ayudawp_acs_import' ); ?>
+					<input type="hidden" name="ayudawp_acs_import" value="1">
+					<input type="file" name="ayudawp_acs_import_file" accept=".json">
+					<p>
+						<button type="submit" class="button"><?php esc_html_e( 'Import settings', 'ai-content-signals' ); ?></button>
+					</p>
+				</form>
+			</div>
+
+			<div class="ayudawp-acs-restore-box">
+				<h3><?php esc_html_e( 'Restore defaults', 'ai-content-signals' ); ?></h3>
+				<p><?php esc_html_e( 'Reset all settings to their default values. Global signals will be set to "Yes", all bot overrides and custom bots will be removed.', 'ai-content-signals' ); ?></p>
+				<form method="post" id="ayudawp-acs-restore-form">
+					<?php wp_nonce_field( 'ayudawp_acs_restore_defaults' ); ?>
+					<input type="hidden" name="ayudawp_acs_restore_defaults" value="1">
+					<button type="submit" class="button ayudawp-acs-restore-btn"><?php esc_html_e( 'Restore defaults', 'ai-content-signals' ); ?></button>
+				</form>
+			</div>
+		</div>
 
 		<?php
 		// Dynamic promotional banner with random plugin/service rotation.

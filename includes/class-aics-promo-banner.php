@@ -216,6 +216,14 @@ class AICS_Promo_Banner {
 				'button'      => __( 'Request a quote', 'ai-content-signals' ),
 				'url'         => 'https://servicios.ayudawp.com/producto/desarrollo-wordpress/',
 			),
+			'hosting'     => array(
+				'icon'        => 'dashicons-cloud',
+				'title'       => __( 'Hosting built for WordPress', 'ai-content-signals' ),
+				'description' => __( 'Google Cloud servers, automatic geo-located daily backups, and 24/7 expert support. Speed, security, and migration tools included.', 'ai-content-signals' ),
+				'button'      => __( 'Get Started', 'ai-content-signals' ),
+				/* translators: SiteGround affiliate URL. Change this URL in translations to use a localized landing page. */
+				'url'         => __( 'https://stgrnd.co/telladowpbox', 'ai-content-signals' ),
+			),
 		);
 	}
 

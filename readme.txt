@@ -4,11 +4,11 @@ Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Add Content Signals to your robots.txt to control how AI crawlers can use your content.
+Control how AI crawlers use your content with Cloudflare Content Signals in robots.txt. Includes EU Directive 2019/790 rights reservation.
 
 == Description ==
 
@@ -31,13 +31,15 @@ Content Signals is an extension to the robots.txt standard created by Cloudflare
 * Supports both physical and virtual robots.txt files
 * Option to create physical robots.txt with basic WordPress rules
 * Preview generated Content Signals before applying
+* Export and import settings as JSON for easy migration between sites
 * Optional legal text with EU Directive reference
+* Developer-friendly: filter hook to extend the predefined bots list
 * Works with existing robots.txt from SEO plugins
 * Automatic sitemap detection and inclusion
 
 **Supported Bots**
 
-The plugin includes predefined settings for 25 major AI crawlers:
+The plugin includes predefined settings for 28 major AI crawlers:
 
 * OpenAI GPTBot, OAI-SearchBot, and ChatGPT-User
 * Anthropic ClaudeBot, Claude-Web, and anthropic-ai
@@ -50,11 +52,16 @@ The plugin includes predefined settings for 25 major AI crawlers:
 * Allen Institute AI2Bot
 * Mistral AI
 * ByteDance Bytespider
+* DeepSeek AI
+* xAI Grok
+* Huawei Pangu
 * Common Crawl, Cohere AI, Diffbot, You.com Bot, and more
 
 **Important Notice**
 
 Content Signals is a declarative standard - it expresses your preferences but does not technically enforce them. AI companies are not legally required to respect these signals, though the plugin includes legal text referencing EU copyright directives.
+
+The IETF AI Preferences (AIPREF) Working Group is currently developing a formal standard based on similar concepts. This plugin implements the current Cloudflare Content Signals specification and will be updated as standards evolve.
 
 This plugin works best when combined with other protection measures like traditional robots.txt rules and server-level bot management.
 
@@ -106,6 +113,30 @@ By default, all signals are set to "yes" (allowed) for all user-agents. The opti
 
 Simply uninstall the plugin. The uninstall process will remove all settings and clean up your physical robots.txt if applicable.
 
+= Can I transfer settings between sites? =
+
+Yes! Use the Export button on the settings page to download a JSON file with your full configuration, then use Import on another site to restore it. This includes global settings, individual bot overrides, and custom bots.
+
+= Is Content Signals an official web standard? =
+
+Not yet. Cloudflare published the Content Signals Policy in September 2025 and released it under CC0. The IETF has since created the AI Preferences (AIPREF) Working Group to develop a formal standard based on similar concepts. The plugin implements the current Cloudflare specification and will be updated as standards evolve.
+
+= Can developers extend the bot list programmatically? =
+
+Yes. Use the `ayudawp_acs_predefined_bots` filter to add or remove bots without modifying the plugin. Add this to your theme's `functions.php` or a custom plugin:
+
+    add_filter( 'ayudawp_acs_predefined_bots', function( $bots ) {
+        // Add a new bot.
+        $bots['MyCustomBot'] = 'My Custom AI Bot';
+
+        // Remove an existing bot.
+        unset( $bots['Omgilibot'] );
+
+        return $bots;
+    } );
+
+The array key is the User-Agent string used in robots.txt and the value is the label displayed in the settings page.
+
 = Do I need to manually edit my robots.txt file? =
 
 No! The plugin handles everything automatically. Just configure your preferences in the settings page and save.
@@ -116,8 +147,21 @@ No! The plugin handles everything automatically. Just configure your preferences
 2. Bot-specific settings for granular control
 3. Custom bots section for adding new AI crawlers
 4. Live preview of generated robots.txt content
+5. Export, import, and restore default settings
 
 == Changelog ==
+
+= 1.2.0 =
+* New: Added export/import settings feature (JSON) for easy migration between sites
+* New: Added restore defaults button to reset all settings
+* New: Added 3 new AI bots: DeepSeekBot, GrokBot (xAI), and PanguBot (Huawei)
+* New: Added `ayudawp_acs_predefined_bots` filter hook for developers to extend the bots list
+* New: Added sticky table headers for the bots table on scroll
+* New: Added dashicon-flag to settings page title
+* Improved: Added new recommendation to promotional banner services
+* Fix: Fixed checkbox sanitization to work correctly with JSON imports
+* Improved: Refactored uninstall.php file to follow WordPress Coding Standards
+* Improved: Code organization with new export-import.php file
 
 = 1.1.0 =
 * Added 8 new AI bots: OAI-SearchBot, Perplexity-User, Amazonbot, meta-externalagent, DuckAssistBot, AI2Bot, MistralAI-User, and Timpibot
@@ -145,6 +189,9 @@ No! The plugin handles everything automatically. Just configure your preferences
 * Status notifications for file permissions
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+New export/import and restore defaults features, 3 new AI bots (DeepSeek, Grok, Pangu), sticky table headers, developer filter hook, and bug fixes.
 
 = 1.1.0 =
 New AI bots added (OAI-SearchBot, Amazonbot, DuckAssistBot, MistralAI-User and more), code quality improvements, and dynamic promotional banner.

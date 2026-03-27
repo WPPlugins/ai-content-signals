@@ -4,7 +4,7 @@ Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -150,6 +150,9 @@ No! The plugin handles everything automatically. Just configure your preferences
 5. Export, import, and restore default settings
 
 == Changelog ==
+
+= 1.2.2 =
+* Fix: Fixed promotional banner button alignment on WordPress 7.0 due to core CSS specificity changes
 
 = 1.2.1 =
 Tested up to WordPress 7.0

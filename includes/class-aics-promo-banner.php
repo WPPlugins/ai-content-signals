@@ -217,7 +217,7 @@ class AICS_Promo_Banner {
 				'url'         => 'https://servicios.ayudawp.com/producto/desarrollo-wordpress/',
 			),
 			'hosting'     => array(
-				'icon'        => 'dashicons-cloud',
+				'icon'        => 'dashicons-cloud-saved',
 				'title'       => __( 'Hosting built for WordPress', 'ai-content-signals' ),
 				'description' => __( 'Google Cloud servers, automatic geo-located daily backups, and 24/7 expert support. Speed, security, and migration tools included.', 'ai-content-signals' ),
 				'button'      => __( 'Get Started', 'ai-content-signals' ),

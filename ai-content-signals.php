@@ -3,7 +3,7 @@
  * Plugin Name: AI Content Signals
  * Plugin URI: https://servicios.ayudawp.com
  * Description: Control how AI crawlers use your content with Cloudflare Content Signals in robots.txt. Includes EU Directive 2019/790 rights reservation.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Author: Fernando Tellado
  * Author URI: https://ayudawp.com
  * Text Domain: ai-content-signals
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants.
-define( 'AYUDAWP_ACS_VERSION', '1.2.0' );
+define( 'AYUDAWP_ACS_VERSION', '1.2.1' );
 define( 'AYUDAWP_ACS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AYUDAWP_ACS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'AYUDAWP_ACS_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );

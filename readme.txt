@@ -2,9 +2,9 @@
 Contributors: fernandot, ayudawp
 Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.0
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -150,6 +150,9 @@ No! The plugin handles everything automatically. Just configure your preferences
 5. Export, import, and restore default settings
 
 == Changelog ==
+
+= 1.2.1 =
+Tested up to WordPress 7.0
 
 = 1.2.0 =
 * New: Added export/import settings feature (JSON) for easy migration between sites

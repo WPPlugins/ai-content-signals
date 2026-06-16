@@ -2,12 +2,12 @@
 /**
  * Plugin Name: AI Content Signals
  * Plugin URI: https://servicios.ayudawp.com
- * Description: Control how AI crawlers use your content with Cloudflare Content Signals in robots.txt. Includes EU Directive 2019/790 rights reservation.
- * Version: 1.2.2
+ * Description: Control how AI uses your content (search, AI answers, training) via robots.txt Content Signals, HTTP headers, meta tags and a W3C TDMRep file. Includes EU Directive 2019/790 rights reservation.
+ * Version: 1.3.0
  * Author: Fernando Tellado
  * Author URI: https://ayudawp.com
  * Text Domain: ai-content-signals
- * Requires at least: 5.0
+ * Requires at least: 5.6
  * Requires PHP: 7.4
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -19,15 +19,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants.
-define( 'AYUDAWP_ACS_VERSION', '1.2.2' );
+define( 'AYUDAWP_ACS_VERSION', '1.3.0' );
 define( 'AYUDAWP_ACS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AYUDAWP_ACS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'AYUDAWP_ACS_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 
 // Include required files.
+require_once AYUDAWP_ACS_PLUGIN_DIR . 'includes/signals-core.php';
 require_once AYUDAWP_ACS_PLUGIN_DIR . 'includes/admin-settings.php';
 require_once AYUDAWP_ACS_PLUGIN_DIR . 'includes/robots-handler.php';
 require_once AYUDAWP_ACS_PLUGIN_DIR . 'includes/export-import.php';
+require_once AYUDAWP_ACS_PLUGIN_DIR . 'includes/meta-tags.php';
+require_once AYUDAWP_ACS_PLUGIN_DIR . 'includes/http-headers.php';
+require_once AYUDAWP_ACS_PLUGIN_DIR . 'includes/tdmrep-handler.php';
 require_once AYUDAWP_ACS_PLUGIN_DIR . 'includes/class-aics-promo-banner.php';
 
 /**
@@ -38,13 +42,16 @@ function ayudawp_acs_activate() {
 	// Set default options if they don't exist.
 	if ( ! get_option( 'ayudawp_acs_settings' ) ) {
 		$defaults = array(
-			'global_search'         => 'yes',
-			'global_ai_input'       => 'yes',
-			'global_ai_train'       => 'yes',
-			'include_legal_text'    => 'yes',
+			'global_search'          => 'yes',
+			'global_ai_input'        => 'yes',
+			'global_ai_train'        => 'yes',
+			'include_legal_text'     => 'yes',
 			'create_physical_robots' => 'no',
-			'custom_bots'           => array(),
-			'bot_settings'          => array(),
+			'emit_meta_tags'         => 'no',
+			'emit_http_headers'      => 'no',
+			'emit_tdmrep'            => 'no',
+			'custom_bots'            => array(),
+			'bot_settings'           => array(),
 		);
 		add_option( 'ayudawp_acs_settings', $defaults );
 	}

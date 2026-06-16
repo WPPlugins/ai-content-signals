@@ -57,6 +57,9 @@ function ayudawp_acs_sanitize_settings( $input ) {
 		'global_ai_train'        => isset( $input['global_ai_train'] ) ? sanitize_text_field( $input['global_ai_train'] ) : ( $current_settings['global_ai_train'] ?? 'yes' ),
 		'include_legal_text'     => ( isset( $input['include_legal_text'] ) && 'yes' === $input['include_legal_text'] ) ? 'yes' : 'no',
 		'create_physical_robots' => ( isset( $input['create_physical_robots'] ) && 'yes' === $input['create_physical_robots'] ) ? 'yes' : 'no',
+		'emit_meta_tags'         => ( isset( $input['emit_meta_tags'] ) && 'yes' === $input['emit_meta_tags'] ) ? 'yes' : 'no',
+		'emit_http_headers'      => ( isset( $input['emit_http_headers'] ) && 'yes' === $input['emit_http_headers'] ) ? 'yes' : 'no',
+		'emit_tdmrep'            => ( isset( $input['emit_tdmrep'] ) && 'yes' === $input['emit_tdmrep'] ) ? 'yes' : 'no',
 		'bot_settings'           => array(),
 		'custom_bots'            => array(),
 	);
@@ -289,6 +292,42 @@ function ayudawp_acs_admin_notices() {
 add_action( 'admin_notices', 'ayudawp_acs_admin_notices' );
 
 /**
+ * Check whether the VigIA companion plugin is active.
+ *
+ * @return bool True if VigIA is loaded.
+ */
+function ayudawp_acs_is_vigia_active() {
+	return defined( 'VIGIA_VERSION' );
+}
+
+/**
+ * Render an informational notice about how AI Content Signals and VigIA complement each other.
+ *
+ * AI Content Signals declares the AI usage policy; VigIA observes and blocks the
+ * crawlers. When VigIA is not installed, a Thickbox install link is offered.
+ */
+function ayudawp_acs_vigia_notice() {
+	if ( ayudawp_acs_is_vigia_active() ) {
+		?>
+		<div class="notice notice-info inline ayudawp-acs-vigia-notice">
+			<p><?php esc_html_e( 'VigIA detected. AI Content Signals declares your AI usage policy; VigIA tracks and blocks the crawlers. They complement each other (ACS writes Content-Signal directives, VigIA manages access), so there is no conflict.', 'ai-content-signals' ); ?></p>
+		</div>
+		<?php
+		return;
+	}
+
+	$install_url = admin_url( 'plugin-install.php?tab=plugin-information&plugin=vigia&TB_iframe=true&width=772&height=618' );
+	?>
+	<div class="notice notice-info inline ayudawp-acs-vigia-notice">
+		<p>
+			<?php esc_html_e( 'This plugin declares how AI may use your content. To also see which AI crawlers visit your site and block them, pair it with VigIA, its companion observatory.', 'ai-content-signals' ); ?>
+			<a href="<?php echo esc_url( $install_url ); ?>" class="thickbox"><?php esc_html_e( 'Get VigIA', 'ai-content-signals' ); ?></a>
+		</p>
+	</div>
+	<?php
+}
+
+/**
  * Render settings page
  */
 function ayudawp_acs_settings_page() {
@@ -303,6 +342,11 @@ function ayudawp_acs_settings_page() {
 	<div class="wrap ayudawp-acs-settings">
 		<h1><span class="dashicons dashicons-flag ayudawp-acs-title-icon"></span><?php esc_html_e( 'AI Content Signals Settings', 'ai-content-signals' ); ?></h1>
 		<p><?php esc_html_e( 'Configure how AI crawlers can use your content by setting Content Signals in your robots.txt file.', 'ai-content-signals' ); ?></p>
+
+		<?php // wp-header-end marks where WordPress relocates admin notices, keeping the description directly under the title. ?>
+		<div class="wp-header-end"></div>
+
+		<?php ayudawp_acs_vigia_notice(); ?>
 
 		<form method="post" action="options.php">
 			<?php settings_fields( 'ayudawp_acs' ); ?>
@@ -363,6 +407,43 @@ function ayudawp_acs_settings_page() {
 							<?php esc_html_e( 'Create physical robots.txt file if it doesn\'t exist', 'ai-content-signals' ); ?>
 						</label>
 						<p class="description"><?php esc_html_e( 'This will create a basic robots.txt file with WordPress default rules plus Content Signals. Only works if the root directory is writable.', 'ai-content-signals' ); ?></p>
+					</td>
+				</tr>
+			</table>
+
+			<!-- Output surfaces -->
+			<h2><?php esc_html_e( 'Output surfaces', 'ai-content-signals' ); ?></h2>
+			<p class="description"><?php esc_html_e( 'Besides robots.txt, you can express the same AI usage preferences on other surfaces. These emit opt-out directives (noai, noimageai) derived from your global AI Train setting, and are disabled by default.', 'ai-content-signals' ); ?></p>
+
+			<table class="form-table">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'HTML meta tag', 'ai-content-signals' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="ayudawp_acs_settings[emit_meta_tags]" value="yes" <?php checked( $settings['emit_meta_tags'] ?? 'no', 'yes' ); ?>>
+							<?php esc_html_e( 'Output a robots meta tag with noai, noimageai on the front-end', 'ai-content-signals' ); ?>
+						</label>
+						<p class="description"><?php esc_html_e( 'Adds a robots meta tag with noai, noimageai in the page head when AI training is blocked. Does not affect index/follow.', 'ai-content-signals' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'HTTP header', 'ai-content-signals' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="ayudawp_acs_settings[emit_http_headers]" value="yes" <?php checked( $settings['emit_http_headers'] ?? 'no', 'yes' ); ?>>
+							<?php esc_html_e( 'Send an X-Robots-Tag: noai, noimageai response header on the front-end', 'ai-content-signals' ); ?>
+						</label>
+						<p class="description"><?php esc_html_e( 'Sent only when AI training is blocked, alongside any existing X-Robots-Tag header from other plugins.', 'ai-content-signals' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'TDMRep file', 'ai-content-signals' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="ayudawp_acs_settings[emit_tdmrep]" value="yes" <?php checked( $settings['emit_tdmrep'] ?? 'no', 'yes' ); ?>>
+							<?php esc_html_e( 'Serve a TDMRep manifest at /.well-known/tdmrep.json', 'ai-content-signals' ); ?>
+						</label>
+						<p class="description"><?php esc_html_e( 'W3C Text and Data Mining Reservation Protocol. Reserves mining rights (tdm-reservation: 1) when AI training is blocked. Auto-discovered at the well-known path.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 			</table>
@@ -513,7 +594,7 @@ function ayudawp_acs_settings_page() {
 
 		<?php
 		// Dynamic promotional banner with random plugin/service rotation.
-		$promo_banner = new AICS_Promo_Banner( 'ai-content-signals', 'aics' );
+		$promo_banner = new Ayudawp_Acs_Promo_Banner( 'ai-content-signals', 'aics' );
 		$promo_banner->render();
 		?>
 	</div>

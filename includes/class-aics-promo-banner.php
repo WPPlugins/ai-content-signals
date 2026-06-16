@@ -14,11 +14,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * AICS Promo Banner class
+ * AI Content Signals promo banner class.
  *
- * Uses a unique class name to avoid conflicts when multiple AyudaWP plugins are active.
+ * Uses a unique, plugin-prefixed class name to avoid conflicts when multiple AyudaWP plugins are active.
  */
-class AICS_Promo_Banner {
+class Ayudawp_Acs_Promo_Banner {
 
 	/**
 	 * Current plugin slug to exclude from recommendations.
@@ -113,7 +113,7 @@ class AICS_Promo_Banner {
 				'button'      => __( 'Install Scheduler Cleaner', 'ai-content-signals' ),
 			),
 			'native-sitemap-customizer' => array(
-				'icon'        => 'dashicons-networking',
+				'icon'        => 'dashicons-embed-generic',
 				'title'       => __( 'Customize your sitemap', 'ai-content-signals' ),
 				'description' => __( 'Control WordPress native sitemap: exclude post types, taxonomies, specific posts, and authors. No bloat, just options.', 'ai-content-signals' ),
 				'button'      => __( 'Install Sitemap Customizer', 'ai-content-signals' ),
@@ -176,7 +176,37 @@ class AICS_Promo_Banner {
 				'icon'        => 'dashicons-rss',
 				'title'       => __( 'Custom Dashboard News', 'ai-content-signals' ),
 				'description' => __( 'Add your own custom feeds and links to the news and events dashboard widget and replace WordPress default one.', 'ai-content-signals' ),
-				'button'      => __( 'Install Periscopio', 'ai-content-signals' ),
+				'button'      => __( 'Install Periscope', 'ai-content-signals' ),
+			),
+			'core-diet'          => array(
+				'icon'        => 'dashicons-food',
+				'title'       => __( 'Reduce WordPress Fat', 'ai-content-signals' ),
+				'description' => __( 'Put your WordPress on a diet. Disable unnecessary default features to improve performance and reduce bloat.', 'ai-content-signals' ),
+				'button'      => __( 'Install DietPress', 'ai-content-signals' ),
+			),
+			'eu-withdrawal-compliance' => array(
+				'icon'        => 'dashicons-undo',
+				'title'       => __( 'EU withdrawal compliance', 'ai-content-signals' ),
+				'description' => __( 'Add the EU online withdrawal function required by Directive 2023/2673 from June 2026. Public form, My Account button, email notice and SHA-256 receipt hash.', 'ai-content-signals' ),
+				'button'      => __( 'Install EU Withdrawal', 'ai-content-signals' ),
+			),
+			'native-seo-meta-tags' => array(
+				'icon'        => 'dashicons-embed-generic',
+				'title'       => __( 'Automatic SEO meta tags', 'ai-content-signals' ),
+				'description' => __( 'Title, meta description, Open Graph, Twitter Card and JSON-LD schema from native WordPress fields. No heavy SEO plugin needed.', 'ai-content-signals' ),
+				'button'      => __( 'Install Native SEO Meta Tags', 'ai-content-signals' ),
+			),
+			'noindexer'          => array(
+				'icon'        => 'dashicons-embed-generic',
+				'title'       => __( 'Control search indexing', 'ai-content-signals' ),
+				'description' => __( 'Tell search engines what not to index. Apply noindex per post, page, or entire post types with simple override controls.', 'ai-content-signals' ),
+				'button'      => __( 'Install NoIndexer', 'ai-content-signals' ),
+			),
+			'terms-conditions-consent-log' => array(
+				'icon'        => 'dashicons-yes-alt',
+				'title'       => __( 'Tamper-evident consent log', 'ai-content-signals' ),
+				'description' => __( 'GDPR art. 7.1 audit trail for any acceptance checkbox: WooCommerce checkout, CF7, WPForms, comments and shortcode. Timestamp, IP, version and SHA-256 sealed text.', 'ai-content-signals' ),
+				'button'      => __( 'Install Consent Log', 'ai-content-signals' ),
 			),
 		);
 	}
@@ -220,7 +250,7 @@ class AICS_Promo_Banner {
 				'icon'        => 'dashicons-cloud-saved',
 				'title'       => __( 'Hosting built for WordPress', 'ai-content-signals' ),
 				'description' => __( 'Google Cloud servers, automatic geo-located daily backups, and 24/7 expert support. Speed, security, and migration tools included.', 'ai-content-signals' ),
-				'button'      => __( 'Get Started', 'ai-content-signals' ),
+				'button'      => __( 'Learn more', 'ai-content-signals' ),
 				/* translators: SiteGround affiliate URL. Change this URL in translations to use a localized landing page. */
 				'url'         => __( 'https://stgrnd.co/telladowpbox', 'ai-content-signals' ),
 			),

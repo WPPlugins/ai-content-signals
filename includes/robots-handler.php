@@ -66,16 +66,17 @@ function ayudawp_acs_generate_content_signals() {
 		$output .= ayudawp_acs_get_legal_text();
 	}
 
-	// Global settings.
-	$signals = array();
-	if ( ! empty( $settings['global_search'] ) ) {
-		$signals[] = 'search=' . $settings['global_search'];
+	// Global settings (resolved through the shared resolver so every surface agrees).
+	$effective = ayudawp_acs_get_effective_signals();
+	$signals   = array();
+	if ( ! empty( $effective['search'] ) ) {
+		$signals[] = 'search=' . $effective['search'];
 	}
-	if ( ! empty( $settings['global_ai_input'] ) ) {
-		$signals[] = 'ai-input=' . $settings['global_ai_input'];
+	if ( ! empty( $effective['ai_input'] ) ) {
+		$signals[] = 'ai-input=' . $effective['ai_input'];
 	}
-	if ( ! empty( $settings['global_ai_train'] ) ) {
-		$signals[] = 'ai-train=' . $settings['global_ai_train'];
+	if ( ! empty( $effective['ai_train'] ) ) {
+		$signals[] = 'ai-train=' . $effective['ai_train'];
 	}
 
 	if ( ! empty( $signals ) ) {
@@ -206,7 +207,7 @@ function ayudawp_acs_create_physical_robots() {
 	$content .= "Disallow: /readme.html\n";
 	$content .= "Disallow: /license.txt\n\n";
 
-	// Add sitemap if available.
+	// Add sitemap if available (native sitemaps ship with WordPress 5.5.1+, the plugin minimum).
 	$sitemap_url = get_sitemap_url( 'index' );
 	if ( $sitemap_url ) {
 		$content .= 'Sitemap: ' . esc_url( $sitemap_url ) . "\n";

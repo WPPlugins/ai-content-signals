@@ -199,6 +199,9 @@ function ayudawp_acs_handle_restore_defaults() {
 		'global_ai_train'        => 'yes',
 		'include_legal_text'     => 'yes',
 		'create_physical_robots' => 'no',
+		'emit_meta_tags'         => 'no',
+		'emit_http_headers'      => 'no',
+		'emit_tdmrep'            => 'no',
 		'bot_settings'           => array(),
 		'custom_bots'            => array(),
 	);

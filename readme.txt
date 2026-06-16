@@ -1,26 +1,36 @@
 === AI Content Signals ===
 Contributors: fernandot, ayudawp
 Tags: robots.txt, ai, cloudflare, seo, crawlers
-Requires at least: 5.0
+Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Control how AI crawlers use your content with Cloudflare Content Signals in robots.txt. Includes EU Directive 2019/790 rights reservation.
+Control how AI uses your content — search, AI answers or training — via robots.txt Content Signals, HTTP headers, meta tags and TDMRep.
 
 == Description ==
 
-AI Content Signals allows you to easily implement the Content Signals Policy in your WordPress site's robots.txt file. This gives you more control over how AI crawlers and large language models (LLMs) can use your content.
+AI Content Signals lets you declare, in a machine-readable way, how AI systems may use your content: for search indexing, real-time AI answers (RAG), or model training. It started with Cloudflare's Content Signals in robots.txt and now expresses the same preferences across several surfaces, so more crawlers and tools can read them:
 
-**What are Content Signals?**
+* **robots.txt** — Cloudflare Content Signals (search / ai-input / ai-train)
+* **HTTP header** — `X-Robots-Tag: noai, noimageai`
+* **HTML meta** — robots `noai, noimageai`
+* **/.well-known/tdmrep.json** — W3C Text and Data Mining Reservation Protocol
+* **EU Directive 2019/790** rights reservation
 
-Content Signals is an extension to the robots.txt standard created by Cloudflare that lets you specify three types of permissions for AI crawlers:
+Everything is opt-in and does not change your robots.txt output unless you enable it.
 
-* **search** - Allow or deny search indexing and traditional search results
-* **ai-input** - Allow or deny using your content for real-time AI responses (RAG, AI Overviews)
-* **ai-train** - Allow or deny using your content for training AI models
+**The signals you control**
+
+You set three preferences, and AI Content Signals expresses each one in the right format on every surface you enable:
+
+* **search** — allow or deny search indexing and traditional search results (links and short snippets)
+* **ai-input** — allow or deny using your content for real-time AI answers (RAG, grounding, AI Overviews)
+* **ai-train** — allow or deny using your content to train or fine-tune AI models
+
+These three come from Cloudflare's Content Signals vocabulary, written to your robots.txt. When you deny AI training, the same opt-out is also emitted on any other surface you enable: `noai, noimageai` in an HTML meta tag and an `X-Robots-Tag` header, plus a `tdm-reservation` in your TDMRep manifest. Declaring the same preference in several places means a crawler that ignores one signal may still honor another.
 
 **Key Features**
 
@@ -36,6 +46,7 @@ Content Signals is an extension to the robots.txt standard created by Cloudflare
 * Developer-friendly: filter hook to extend the predefined bots list
 * Works with existing robots.txt from SEO plugins
 * Automatic sitemap detection and inclusion
+* Optional extra output surfaces: HTML robots meta tag (noai, noimageai), X-Robots-Tag header, and a W3C TDMRep file at /.well-known/tdmrep.json
 
 **Supported Bots**
 
@@ -151,64 +162,25 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Changelog ==
 
-= 1.2.2 =
-* Fix: Fixed promotional banner button alignment on WordPress 7.0 due to core CSS specificity changes
+= 1.3.0 =
+* New: Output surfaces beyond robots.txt. Optionally emit a robots meta tag with noai, noimageai in the page head when AI training is blocked.
+* New: Optionally send an X-Robots-Tag: noai, noimageai HTTP response header on the front-end.
+* New: Optionally serve a W3C TDMRep manifest at /.well-known/tdmrep.json to reserve text and data mining rights.
+* Improved: Added a settings-page notice explaining how AI Content Signals and VigIA complement each other.
+* Improved: Refreshed the recommended plugins shown in the promotional banner.
 
-= 1.2.1 =
-Tested up to WordPress 7.0
-
-= 1.2.0 =
-* New: Added export/import settings feature (JSON) for easy migration between sites
-* New: Added restore defaults button to reset all settings
-* New: Added 3 new AI bots: DeepSeekBot, GrokBot (xAI), and PanguBot (Huawei)
-* New: Added `ayudawp_acs_predefined_bots` filter hook for developers to extend the bots list
-* New: Added sticky table headers for the bots table on scroll
-* New: Added dashicon-flag to settings page title
-* Improved: Added new recommendation to promotional banner services
-* Fix: Fixed checkbox sanitization to work correctly with JSON imports
-* Improved: Refactored uninstall.php file to follow WordPress Coding Standards
-* Improved: Code organization with new export-import.php file
-
-= 1.1.0 =
-* Added 8 new AI bots: OAI-SearchBot, Perplexity-User, Amazonbot, meta-externalagent, DuckAssistBot, AI2Bot, MistralAI-User, and Timpibot
-* Replaced static promotional box with dynamic banner showing random AyudaWP plugins and services
-* Improved code quality: replaced echo esc_html__() with esc_html_e() throughout
-* Removed inline styles in favor of CSS classes
-* Added capability check to admin notices
-* Unified null coalescing operator usage across all files
-* Removed unnecessary Domain Path header
-* General code cleanup and WordPress Coding Standards improvements
-
-= 1.0.1 =
-* Tested up to WordPress 6.9
-
-= 1.0.0 =
-* Initial release
-* Global Content Signals settings
-* Bot-specific configuration for 17 predefined AI crawlers
-* Custom bot support
-* Physical and virtual robots.txt handling
-* Option to create physical robots.txt with basic WordPress rules
-* Automatic sitemap detection and inclusion
-* Legal text option with EU Directive reference
-* Live preview of robots.txt output
-* Status notifications for file permissions
+For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/ai-content-signals/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.2.0 =
-New export/import and restore defaults features, 3 new AI bots (DeepSeek, Grok, Pangu), sticky table headers, developer filter hook, and bug fixes.
-
-= 1.1.0 =
-New AI bots added (OAI-SearchBot, Amazonbot, DuckAssistBot, MistralAI-User and more), code quality improvements, and dynamic promotional banner.
-
-= 1.0.1 =
-Plugin tested with WordPress 6.9 (and it works)
-
-= 1.0.0 =
-Initial release of AI Content Signals. Control how AI crawlers use your content with Content Signals in your robots.txt.
+= 1.3.0 =
+New optional output surfaces: a robots meta tag (noai, noimageai), an X-Robots-Tag header, and a W3C TDMRep file at /.well-known/tdmrep.json. All disabled by default; your robots.txt output is unchanged.
 
 == Support ==
+
+Need private support or custom development?
+
+Do you need one-on-one help, priority troubleshooting, or a custom feature, integration, or tweak built specifically for your site? I offer private support and custom development. Just [contact me](mailto:ai-content-signals@ayudawp.com) and tell me what you need.
 
 Need help or have suggestions?
 

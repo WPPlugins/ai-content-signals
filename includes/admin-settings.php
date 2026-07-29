@@ -102,7 +102,7 @@ function ayudawp_acs_admin_assets( $hook ) {
 		return;
 	}
 
-	// Load Thickbox for plugin install modals in promo banner.
+	// Load Thickbox for the "Get VigIA" plugin install modal in the sibling notice.
 	add_thickbox();
 
 	// Enqueue CSS.
@@ -593,8 +593,8 @@ function ayudawp_acs_settings_page() {
 		</div>
 
 		<?php
-		// Dynamic promotional banner with random plugin/service rotation.
-		$promo_banner = new Ayudawp_Acs_Promo_Banner( 'ai-content-signals', 'aics' );
+		// Dynamic promotional banner with random service rotation.
+		$promo_banner = new Ayudawp_Acs_Promo_Banner( 'aics' );
 		$promo_banner->render();
 		?>
 	</div>

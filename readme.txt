@@ -4,7 +4,7 @@ Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -162,6 +162,11 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Changelog ==
 
+= 1.3.1 =
+* Fix: Removing or regenerating the Content Signals block no longer joins the line before the block with the line after it. When the block sat between blocks written by other plugins, that join could turn a neighbouring comment into part of a directive, so a stray "Disallow: /" ended up applying to the whole site.
+* Fix: robots.txt is now always left with a single newline at the end, so the next plugin that appends to it starts on its own line.
+* Fix: Uninstalling the plugin no longer leaves an empty robots.txt behind when the file held nothing but the Content Signals block. A web server serves a physical robots.txt even when it is empty, which shadowed the virtual one WordPress generates, so the site quietly lost its core directives and its Sitemap line. The file is now deleted instead.
+
 = 1.3.0 =
 * New: Output surfaces beyond robots.txt. Optionally emit a robots meta tag with noai, noimageai in the page head when AI training is blocked.
 * New: Optionally send an X-Robots-Tag: noai, noimageai HTTP response header on the front-end.
@@ -173,8 +178,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.3.0 =
-New optional output surfaces: a robots meta tag (noai, noimageai), an X-Robots-Tag header, and a W3C TDMRep file at /.well-known/tdmrep.json. All disabled by default; your robots.txt output is unchanged.
+= 1.3.1 =
+Fixes a robots.txt corruption. Updating the Content Signals block could merge two adjacent lines and turn a nearby comment into part of a directive. Please check your robots.txt for a line where a directive is followed by a comment, and split it by hand.
 
 == Support ==
 

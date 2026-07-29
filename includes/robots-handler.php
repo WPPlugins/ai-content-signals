@@ -257,17 +257,29 @@ function ayudawp_acs_update_physical_robots( $settings = null ) {
 	}
 
 	// Remove ALL Content Signals blocks using BEGIN/END markers.
+	//
+	// Replace with a newline, never with an empty string. The leading \n* in the
+	// pattern swallows the line breaks in front of the block, so when the block
+	// sits between two others (a very common case: other plugins append their own
+	// blocks to robots.txt too) removing it would glue the preceding line to the
+	// following one. A directive followed by a comment on the same line still
+	// parses as that directive, so the join can silently turn a harmless removal
+	// into an active rule the site owner never wrote.
+	// The blank line keeps the spacing the block had, and cannot pile up: the
+	// leading \n* eats every previous blank line before putting this one back.
 	$pattern         = '/\n*# BEGIN AI Content Signals\n.*?# END AI Content Signals\n*/s';
-	$current_content = preg_replace( $pattern, '', $current_content );
+	$current_content = preg_replace( $pattern, "\n\n", $current_content );
 
-	// Trim any extra newlines.
-	$current_content = rtrim( $current_content );
+	// Trim any extra newlines. The leading ones only appear when the removed
+	// block was at the very top of the file.
+	$current_content = rtrim( ltrim( $current_content, "\n" ) );
 
 	// Generate new Content Signals.
 	$content_signals = ayudawp_acs_generate_content_signals();
 
-	// Combine content.
-	$new_content = $current_content . "\n" . $content_signals;
+	// Combine content, always leaving exactly one newline at the end so whatever
+	// writes to robots.txt after us starts on its own line.
+	$new_content = $current_content . "\n" . rtrim( $content_signals ) . "\n";
 
 	// Write to file.
 	return $wp_filesystem->put_contents( $robots_file, $new_content, FS_CHMOD_FILE );
@@ -321,13 +333,25 @@ function ayudawp_acs_remove_from_physical_robots() {
 		return false;
 	}
 
-	// Remove ALL Content Signals blocks using BEGIN/END markers.
+	// Remove ALL Content Signals blocks using BEGIN/END markers. Replaced with a
+	// newline rather than an empty string for the reason documented in
+	// ayudawp_acs_update_physical_robots(): an empty string glues the line before
+	// the block to the line after it.
 	$pattern     = '/\n*# BEGIN AI Content Signals\n.*?# END AI Content Signals\n*/s';
-	$new_content = preg_replace( $pattern, '', $current_content );
+	$new_content = preg_replace( $pattern, "\n\n", $current_content );
 
 	// Trim any extra newlines.
-	$new_content = rtrim( $new_content );
+	$new_content = rtrim( ltrim( $new_content, "\n" ) );
 
-	// Write to file.
-	return $wp_filesystem->put_contents( $robots_file, $new_content, FS_CHMOD_FILE );
+	// Our block was all the file had: delete it rather than leave an empty
+	// robots.txt behind. A web server serves a physical robots.txt even when it
+	// is empty, and that shadows the virtual one WordPress generates, so the site
+	// would silently lose its core directives and its Sitemap line.
+	if ( '' === $new_content ) {
+		return (bool) $wp_filesystem->delete( $robots_file );
+	}
+
+	// Leave exactly one newline at the end, so the next plugin that appends to
+	// robots.txt starts on its own line.
+	return $wp_filesystem->put_contents( $robots_file, $new_content . "\n", FS_CHMOD_FILE );
 }

@@ -18,6 +18,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Normalize a value against the Content Signals vocabulary.
+ *
+ * The vocabulary is closed: 'yes', 'no' or '' (unspecified). Anything else is
+ * discarded and treated as unspecified, so a value outside the vocabulary can
+ * never reach robots.txt, an HTTP header, a meta tag or the TDMRep manifest.
+ *
+ * @since 1.3.2
+ *
+ * @param mixed $value Raw value.
+ * @return string 'yes', 'no' or ''.
+ */
+function ayudawp_acs_sanitize_signal_value( $value ) {
+	return in_array( $value, array( 'yes', 'no' ), true ) ? $value : '';
+}
+
+/**
  * Resolve the effective Content Signals.
  *
  * Returns the global signals, optionally overridden per post when a
@@ -35,9 +51,9 @@ function ayudawp_acs_get_effective_signals( $context = array() ) {
 	$settings = get_option( 'ayudawp_acs_settings', array() );
 
 	$signals = array(
-		'search'   => $settings['global_search'] ?? '',
-		'ai_input' => $settings['global_ai_input'] ?? '',
-		'ai_train' => $settings['global_ai_train'] ?? '',
+		'search'   => ayudawp_acs_sanitize_signal_value( $settings['global_search'] ?? '' ),
+		'ai_input' => ayudawp_acs_sanitize_signal_value( $settings['global_ai_input'] ?? '' ),
+		'ai_train' => ayudawp_acs_sanitize_signal_value( $settings['global_ai_train'] ?? '' ),
 	);
 
 	// Per-entry override (written by the metabox module).
@@ -46,8 +62,10 @@ function ayudawp_acs_get_effective_signals( $context = array() ) {
 
 		if ( is_array( $override ) ) {
 			foreach ( array( 'search', 'ai_input', 'ai_train' ) as $key ) {
-				if ( isset( $override[ $key ] ) && '' !== $override[ $key ] ) {
-					$signals[ $key ] = $override[ $key ];
+				$value = ayudawp_acs_sanitize_signal_value( $override[ $key ] ?? '' );
+
+				if ( '' !== $value ) {
+					$signals[ $key ] = $value;
 				}
 			}
 		}

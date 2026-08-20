@@ -91,14 +91,19 @@ function ayudawp_acs_generate_content_signals() {
 	foreach ( $bot_settings as $bot => $bot_data ) {
 		$bot_signals = array();
 
-		if ( ! empty( $bot_data['search'] ) ) {
-			$bot_signals[] = 'search=' . $bot_data['search'];
+		// Values stored before 1.3.2 were not checked against the vocabulary, so normalize on the way out too.
+		$bot_search   = ayudawp_acs_sanitize_signal_value( $bot_data['search'] ?? '' );
+		$bot_ai_input = ayudawp_acs_sanitize_signal_value( $bot_data['ai_input'] ?? '' );
+		$bot_ai_train = ayudawp_acs_sanitize_signal_value( $bot_data['ai_train'] ?? '' );
+
+		if ( '' !== $bot_search ) {
+			$bot_signals[] = 'search=' . $bot_search;
 		}
-		if ( ! empty( $bot_data['ai_input'] ) ) {
-			$bot_signals[] = 'ai-input=' . $bot_data['ai_input'];
+		if ( '' !== $bot_ai_input ) {
+			$bot_signals[] = 'ai-input=' . $bot_ai_input;
 		}
-		if ( ! empty( $bot_data['ai_train'] ) ) {
-			$bot_signals[] = 'ai-train=' . $bot_data['ai_train'];
+		if ( '' !== $bot_ai_train ) {
+			$bot_signals[] = 'ai-train=' . $bot_ai_train;
 		}
 
 		if ( ! empty( $bot_signals ) ) {
@@ -117,18 +122,23 @@ function ayudawp_acs_generate_content_signals() {
 
 		$custom_signals = array();
 
-		// Use specific setting if set, otherwise use global.
-		$search_value   = ! empty( $bot['search'] ) ? $bot['search'] : ( $settings['global_search'] ?? 'yes' );
-		$ai_input_value = ! empty( $bot['ai_input'] ) ? $bot['ai_input'] : ( $settings['global_ai_input'] ?? 'yes' );
-		$ai_train_value = ! empty( $bot['ai_train'] ) ? $bot['ai_train'] : ( $settings['global_ai_train'] ?? 'yes' );
+		// Use specific setting if set, otherwise use global. Anything outside the
+		// vocabulary normalizes to '', which falls back to the global signal.
+		$search_value   = ayudawp_acs_sanitize_signal_value( $bot['search'] ?? '' );
+		$ai_input_value = ayudawp_acs_sanitize_signal_value( $bot['ai_input'] ?? '' );
+		$ai_train_value = ayudawp_acs_sanitize_signal_value( $bot['ai_train'] ?? '' );
 
-		if ( ! empty( $search_value ) ) {
+		$search_value   = '' !== $search_value ? $search_value : $effective['search'];
+		$ai_input_value = '' !== $ai_input_value ? $ai_input_value : $effective['ai_input'];
+		$ai_train_value = '' !== $ai_train_value ? $ai_train_value : $effective['ai_train'];
+
+		if ( '' !== $search_value ) {
 			$custom_signals[] = 'search=' . $search_value;
 		}
-		if ( ! empty( $ai_input_value ) ) {
+		if ( '' !== $ai_input_value ) {
 			$custom_signals[] = 'ai-input=' . $ai_input_value;
 		}
-		if ( ! empty( $ai_train_value ) ) {
+		if ( '' !== $ai_train_value ) {
 			$custom_signals[] = 'ai-train=' . $ai_train_value;
 		}
 

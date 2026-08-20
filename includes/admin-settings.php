@@ -40,6 +40,10 @@ add_action( 'admin_init', 'ayudawp_acs_settings_init' );
 /**
  * Sanitize settings callback
  *
+ * Signal values are validated against the closed Content Signals vocabulary
+ * ('yes', 'no' or '' for unspecified), so nothing outside it can be stored
+ * and later emitted on any output surface.
+ *
  * @param array $input Raw form input.
  * @return array Sanitized settings.
  */
@@ -52,9 +56,9 @@ function ayudawp_acs_sanitize_settings( $input ) {
 	$current_settings = get_option( 'ayudawp_acs_settings', array() );
 
 	$sanitized = array(
-		'global_search'          => isset( $input['global_search'] ) ? sanitize_text_field( $input['global_search'] ) : ( $current_settings['global_search'] ?? 'yes' ),
-		'global_ai_input'        => isset( $input['global_ai_input'] ) ? sanitize_text_field( $input['global_ai_input'] ) : ( $current_settings['global_ai_input'] ?? 'yes' ),
-		'global_ai_train'        => isset( $input['global_ai_train'] ) ? sanitize_text_field( $input['global_ai_train'] ) : ( $current_settings['global_ai_train'] ?? 'yes' ),
+		'global_search'          => ayudawp_acs_sanitize_signal_value( $input['global_search'] ?? $current_settings['global_search'] ?? 'yes' ),
+		'global_ai_input'        => ayudawp_acs_sanitize_signal_value( $input['global_ai_input'] ?? $current_settings['global_ai_input'] ?? 'yes' ),
+		'global_ai_train'        => ayudawp_acs_sanitize_signal_value( $input['global_ai_train'] ?? $current_settings['global_ai_train'] ?? 'yes' ),
 		'include_legal_text'     => ( isset( $input['include_legal_text'] ) && 'yes' === $input['include_legal_text'] ) ? 'yes' : 'no',
 		'create_physical_robots' => ( isset( $input['create_physical_robots'] ) && 'yes' === $input['create_physical_robots'] ) ? 'yes' : 'no',
 		'emit_meta_tags'         => ( isset( $input['emit_meta_tags'] ) && 'yes' === $input['emit_meta_tags'] ) ? 'yes' : 'no',
@@ -68,9 +72,9 @@ function ayudawp_acs_sanitize_settings( $input ) {
 	if ( isset( $input['bot_settings'] ) && is_array( $input['bot_settings'] ) ) {
 		foreach ( $input['bot_settings'] as $bot => $bot_data ) {
 			$sanitized['bot_settings'][ sanitize_text_field( $bot ) ] = array(
-				'search'   => isset( $bot_data['search'] ) ? sanitize_text_field( $bot_data['search'] ) : '',
-				'ai_input' => isset( $bot_data['ai_input'] ) ? sanitize_text_field( $bot_data['ai_input'] ) : '',
-				'ai_train' => isset( $bot_data['ai_train'] ) ? sanitize_text_field( $bot_data['ai_train'] ) : '',
+				'search'   => ayudawp_acs_sanitize_signal_value( $bot_data['search'] ?? '' ),
+				'ai_input' => ayudawp_acs_sanitize_signal_value( $bot_data['ai_input'] ?? '' ),
+				'ai_train' => ayudawp_acs_sanitize_signal_value( $bot_data['ai_train'] ?? '' ),
 			);
 		}
 	}
@@ -81,9 +85,9 @@ function ayudawp_acs_sanitize_settings( $input ) {
 			if ( ! empty( $bot['name'] ) ) {
 				$sanitized['custom_bots'][] = array(
 					'name'     => sanitize_text_field( $bot['name'] ),
-					'search'   => isset( $bot['search'] ) ? sanitize_text_field( $bot['search'] ) : '',
-					'ai_input' => isset( $bot['ai_input'] ) ? sanitize_text_field( $bot['ai_input'] ) : '',
-					'ai_train' => isset( $bot['ai_train'] ) ? sanitize_text_field( $bot['ai_train'] ) : '',
+					'search'   => ayudawp_acs_sanitize_signal_value( $bot['search'] ?? '' ),
+					'ai_input' => ayudawp_acs_sanitize_signal_value( $bot['ai_input'] ?? '' ),
+					'ai_train' => ayudawp_acs_sanitize_signal_value( $bot['ai_train'] ?? '' ),
 				);
 			}
 		}

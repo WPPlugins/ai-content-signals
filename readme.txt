@@ -2,9 +2,9 @@
 Contributors: fernandot, ayudawp
 Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.6
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -162,6 +162,10 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Changelog ==
 
+= 1.3.2 =
+* Improved: Compatible with WordPress 7.1.
+* Improved: Signal values are now validated against the Content Signals vocabulary (yes, no, or not specified) both when settings are saved and when they are written out, so only valid values can reach robots.txt, the HTTP header, the meta tag or the TDMRep manifest.
+
 = 1.3.1 =
 * Fix: Removing or regenerating the Content Signals block no longer joins the line before the block with the line after it. When the block sat between blocks written by other plugins, that join could turn a neighbouring comment into part of a directive, so a stray "Disallow: /" ended up applying to the whole site.
 * Fix: robots.txt is now always left with a single newline at the end, so the next plugin that appends to it starts on its own line.
@@ -178,8 +182,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.3.1 =
-Fixes a robots.txt corruption. Updating the Content Signals block could merge two adjacent lines and turn a nearby comment into part of a directive. Please check your robots.txt for a line where a directive is followed by a comment, and split it by hand.
+= 1.3.2 =
+Compatibility release for WordPress 7.1. Signal values are now validated against the Content Signals vocabulary when saved and when written out. What your site declares does not change.
 
 == Support ==
 

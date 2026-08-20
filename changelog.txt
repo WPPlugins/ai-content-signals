@@ -3,6 +3,10 @@ AI Content Signals — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.3.2 =
+* Improved: Compatible with WordPress 7.1.
+* Improved: Signal values are now validated against the Content Signals vocabulary (yes, no, or not specified) both when settings are saved and when they are written out, so only valid values can reach robots.txt, the HTTP header, the meta tag or the TDMRep manifest.
+
 = 1.3.1 =
 * Fix: Removing or regenerating the Content Signals block no longer joins the line before the block with the line after it. When the block sat between blocks written by other plugins, that join could turn a neighbouring comment into part of a directive, so a stray "Disallow: /" ended up applying to the whole site.
 * Fix: robots.txt is now always left with a single newline at the end, so the next plugin that appends to it starts on its own line.

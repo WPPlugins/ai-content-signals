@@ -4,7 +4,7 @@ Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -162,6 +162,11 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Changelog ==
 
+= 1.3.3 =
+* Improved: The admin JavaScript that builds a custom bot row now escapes every value it writes into the markup, with a dedicated helper for each context: escAttr() for attributes, which encodes quotes, and escHtml() for text. The values come from the plugin own translatable strings, so nothing was exploitable, but a translation containing a double quote would have broken out of the placeholder attribute.
+* Fix: On a multisite network, the administrator of any subsite could create or rewrite the physical robots.txt at the root of the install, the single file every site on the network is served from, just by saving the plugin settings. The plugin settings are stored per site, but the file is shared, so a subsite could set the AI policy and the Sitemap line for the whole network, including sites where the plugin was not even active. Writing that file now requires network administrator rights, and the settings page says so instead of failing silently. Each subsite keeps full control of its own virtual robots.txt, and single sites behave exactly as before.
+* Fix: Notices raised on the settings page are now displayed. Import and restore errors were registered but never printed, so an invalid import file failed with nothing on screen.
+
 = 1.3.2 =
 * Improved: Compatible with WordPress 7.1.
 * Improved: Signal values are now validated against the Content Signals vocabulary (yes, no, or not specified) both when settings are saved and when they are written out, so only valid values can reach robots.txt, the HTTP header, the meta tag or the TDMRep manifest.
@@ -182,8 +187,8 @@ For older changelog entries, please check the [changelog.txt](https://plugins.sv
 
 == Upgrade Notice ==
 
-= 1.3.2 =
-Compatibility release for WordPress 7.1. Signal values are now validated against the Content Signals vocabulary when saved and when written out. What your site declares does not change.
+= 1.3.3 =
+Security fix for multisite networks: writing the physical robots.txt shared by the whole network now requires network administrator rights. Each subsite keeps its own virtual robots.txt. Single sites are not affected.
 
 == Support ==
 

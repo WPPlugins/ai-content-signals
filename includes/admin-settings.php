@@ -60,7 +60,7 @@ function ayudawp_acs_sanitize_settings( $input ) {
 		'global_ai_input'        => ayudawp_acs_sanitize_signal_value( $input['global_ai_input'] ?? $current_settings['global_ai_input'] ?? 'yes' ),
 		'global_ai_train'        => ayudawp_acs_sanitize_signal_value( $input['global_ai_train'] ?? $current_settings['global_ai_train'] ?? 'yes' ),
 		'include_legal_text'     => ( isset( $input['include_legal_text'] ) && 'yes' === $input['include_legal_text'] ) ? 'yes' : 'no',
-		'create_physical_robots' => ( isset( $input['create_physical_robots'] ) && 'yes' === $input['create_physical_robots'] ) ? 'yes' : 'no',
+		'create_physical_robots' => ayudawp_acs_sanitize_physical_robots_toggle( $input, $current_settings ),
 		'emit_meta_tags'         => ( isset( $input['emit_meta_tags'] ) && 'yes' === $input['emit_meta_tags'] ) ? 'yes' : 'no',
 		'emit_http_headers'      => ( isset( $input['emit_http_headers'] ) && 'yes' === $input['emit_http_headers'] ) ? 'yes' : 'no',
 		'emit_tdmrep'            => ( isset( $input['emit_tdmrep'] ) && 'yes' === $input['emit_tdmrep'] ) ? 'yes' : 'no',
@@ -94,6 +94,29 @@ function ayudawp_acs_sanitize_settings( $input ) {
 	}
 
 	return $sanitized;
+}
+
+/**
+ * Resolve the create_physical_robots setting.
+ *
+ * The checkbox is not rendered where the physical file is a network decision,
+ * and an unchecked box is indistinguishable from an absent one in a POST. So on
+ * those sites the stored value is carried over instead of being read as 'no',
+ * which would silently flip a network administrator's choice every time a
+ * subsite administrator saved anything else on the page.
+ *
+ * @since 1.3.3
+ *
+ * @param array $input            Raw form input.
+ * @param array $current_settings Settings currently stored.
+ * @return string 'yes' or 'no'.
+ */
+function ayudawp_acs_sanitize_physical_robots_toggle( $input, $current_settings ) {
+	if ( ayudawp_acs_physical_robots_is_network_only() ) {
+		return ( ( $current_settings['create_physical_robots'] ?? 'no' ) === 'yes' ) ? 'yes' : 'no';
+	}
+
+	return ( isset( $input['create_physical_robots'] ) && 'yes' === $input['create_physical_robots'] ) ? 'yes' : 'no';
 }
 
 /**
@@ -236,6 +259,32 @@ function ayudawp_acs_admin_notices() {
 	$has_physical = $wp_filesystem->exists( $robots_file );
 	$robots_url   = $has_physical ? home_url( '/robots.txt' ) : home_url( '/?robots=1' );
 
+	// On a network the physical file is one directory shared by every site, so
+	// only a network administrator writes it. Everything the standard notices
+	// below say about permissions and creation would be false here, so this
+	// site gets its own message: what it can do, what it cannot, and why.
+	if ( ayudawp_acs_physical_robots_is_network_only() ) {
+		if ( $has_physical ) {
+			echo '<div class="notice notice-warning"><p>';
+			echo '<strong>' . esc_html__( 'Physical robots.txt is managed by the network:', 'ai-content-signals' ) . '</strong> ';
+			esc_html_e( 'A physical robots.txt file exists at the root of the network and is shared by every site on it, so only a network administrator can change it. While that file exists it is what this site serves, so Content Signals cannot be added to robots.txt from here.', 'ai-content-signals' );
+			echo '<br>';
+			esc_html_e( 'The HTML meta tag, HTTP header and TDMRep surfaces below are per site and work normally. To change robots.txt, ask your network administrator.', 'ai-content-signals' );
+			echo ' <a href="' . esc_url( $robots_url ) . '" target="_blank">' . esc_html__( 'View robots.txt', 'ai-content-signals' ) . ' &nearr;</a>';
+			echo '</p></div>';
+		} else {
+			echo '<div class="notice notice-info"><p>';
+			echo '<strong>' . esc_html__( 'Virtual robots.txt mode:', 'ai-content-signals' ) . '</strong> ';
+			esc_html_e( 'No physical robots.txt detected, so Content Signals are added to this site own virtual robots.txt and work normally.', 'ai-content-signals' );
+			echo '<br>';
+			esc_html_e( 'Creating a physical file is not offered here: it would sit at the root of the network and be shared by every site on it, so only a network administrator can create it.', 'ai-content-signals' );
+			echo ' <a href="' . esc_url( $robots_url ) . '" target="_blank">' . esc_html__( 'View virtual robots.txt', 'ai-content-signals' ) . ' &nearr;</a>';
+			echo '</p></div>';
+		}
+
+		return;
+	}
+
 	if ( $has_physical ) {
 		$is_readable = $wp_filesystem->is_readable( $robots_file );
 		$is_writable = $wp_filesystem->is_writable( $robots_file );
@@ -350,6 +399,16 @@ function ayudawp_acs_settings_page() {
 		<?php // wp-header-end marks where WordPress relocates admin notices, keeping the description directly under the title. ?>
 		<div class="wp-header-end"></div>
 
+		<?php
+		// Print anything registered with add_settings_error() for this group.
+		// A page added with add_options_page() is not one of the core options-*.php
+		// screens, so wp-admin/options-head.php never runs for it and nothing
+		// prints these on its own. Covers both the notices raised during this
+		// request (import and restore errors) and the ones options.php stored in
+		// the settings_errors transient before redirecting.
+		settings_errors( 'ayudawp_acs' );
+		?>
+
 		<?php ayudawp_acs_vigia_notice(); ?>
 
 		<form method="post" action="options.php">
@@ -406,11 +465,16 @@ function ayudawp_acs_settings_page() {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Create physical robots.txt', 'ai-content-signals' ); ?></th>
 					<td>
+						<?php if ( ayudawp_acs_physical_robots_is_network_only() ) : ?>
+							<?php // No checkbox on a subsite: the file belongs to the network, so offering a toggle that cannot act would be a lie. The stored value is preserved on save, see ayudawp_acs_sanitize_physical_robots_toggle(). ?>
+							<p class="description"><?php esc_html_e( 'Not available on this site. The file would sit at the root of the network and be shared by every site on it, so only a network administrator can create it.', 'ai-content-signals' ); ?></p>
+						<?php else : ?>
 						<label>
 							<input type="checkbox" name="ayudawp_acs_settings[create_physical_robots]" value="yes" <?php checked( $settings['create_physical_robots'] ?? 'no', 'yes' ); ?>>
 							<?php esc_html_e( 'Create physical robots.txt file if it doesn\'t exist', 'ai-content-signals' ); ?>
 						</label>
 						<p class="description"><?php esc_html_e( 'This will create a basic robots.txt file with WordPress default rules plus Content Signals. Only works if the root directory is writable.', 'ai-content-signals' ); ?></p>
+						<?php endif; ?>
 					</td>
 				</tr>
 			</table>

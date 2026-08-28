@@ -74,7 +74,7 @@ function ayudawp_acs_handle_import() {
 		add_settings_error(
 			'ayudawp_acs',
 			'import_error',
-			__( 'No file uploaded or upload error occurred.', 'ai-content-signals' ),
+			esc_html__( 'No file uploaded or upload error occurred.', 'ai-content-signals' ),
 			'error'
 		);
 		return;
@@ -93,7 +93,7 @@ function ayudawp_acs_handle_import() {
 		add_settings_error(
 			'ayudawp_acs',
 			'import_error',
-			__( 'Invalid file type. Please upload a JSON file.', 'ai-content-signals' ),
+			esc_html__( 'Invalid file type. Please upload a JSON file.', 'ai-content-signals' ),
 			'error'
 		);
 		return;
@@ -108,7 +108,7 @@ function ayudawp_acs_handle_import() {
 		add_settings_error(
 			'ayudawp_acs',
 			'import_error',
-			__( 'Could not read the uploaded file.', 'ai-content-signals' ),
+			esc_html__( 'Could not read the uploaded file.', 'ai-content-signals' ),
 			'error'
 		);
 		return;
@@ -121,7 +121,7 @@ function ayudawp_acs_handle_import() {
 		add_settings_error(
 			'ayudawp_acs',
 			'import_error',
-			__( 'Could not read the uploaded file.', 'ai-content-signals' ),
+			esc_html__( 'Could not read the uploaded file.', 'ai-content-signals' ),
 			'error'
 		);
 		return;
@@ -133,7 +133,7 @@ function ayudawp_acs_handle_import() {
 		add_settings_error(
 			'ayudawp_acs',
 			'import_error',
-			__( 'Invalid JSON file. Could not parse the file contents.', 'ai-content-signals' ),
+			esc_html__( 'Invalid JSON file. Could not parse the file contents.', 'ai-content-signals' ),
 			'error'
 		);
 		return;
@@ -144,7 +144,7 @@ function ayudawp_acs_handle_import() {
 		add_settings_error(
 			'ayudawp_acs',
 			'import_error',
-			__( 'Invalid export file. This does not appear to be an AI Content Signals configuration file.', 'ai-content-signals' ),
+			esc_html__( 'Invalid export file. This does not appear to be an AI Content Signals configuration file.', 'ai-content-signals' ),
 			'error'
 		);
 		return;
@@ -154,7 +154,7 @@ function ayudawp_acs_handle_import() {
 		add_settings_error(
 			'ayudawp_acs',
 			'import_error',
-			__( 'Invalid export file. No settings data found.', 'ai-content-signals' ),
+			esc_html__( 'Invalid export file. No settings data found.', 'ai-content-signals' ),
 			'error'
 		);
 		return;
@@ -193,12 +193,16 @@ function ayudawp_acs_handle_restore_defaults() {
 		wp_die( esc_html__( 'Security check failed.', 'ai-content-signals' ) );
 	}
 
+	$current = get_option( 'ayudawp_acs_settings', array() );
+
 	$defaults = array(
 		'global_search'          => 'yes',
 		'global_ai_input'        => 'yes',
 		'global_ai_train'        => 'yes',
 		'include_legal_text'     => 'yes',
-		'create_physical_robots' => 'no',
+		// Carried over rather than reset where the checkbox is not shown, for
+		// the reason documented in ayudawp_acs_sanitize_physical_robots_toggle().
+		'create_physical_robots' => ayudawp_acs_sanitize_physical_robots_toggle( array(), is_array( $current ) ? $current : array() ),
 		'emit_meta_tags'         => 'no',
 		'emit_http_headers'      => 'no',
 		'emit_tdmrep'            => 'no',

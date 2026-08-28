@@ -52,6 +52,61 @@ function ayudawp_acs_init_filesystem() {
 }
 
 /**
+ * Whether the current user may write the physical robots.txt.
+ *
+ * The file hangs off ABSPATH, and in a network that is a single directory
+ * shared by every site: the physical robots.txt one site writes is the one
+ * served to all of them. The settings that drive it, though, are stored per
+ * site, so manage_options alone would let the administrator of any subsite
+ * rewrite the file the whole network is served from, and manage_options is
+ * precisely the capability every subsite administrator has. In a network the
+ * bar is therefore the network capability.
+ *
+ * This only gates the physical file. The virtual robots.txt filter is per site
+ * and stays available to every administrator, so a subsite keeps full control
+ * of its own robots.txt output.
+ *
+ * @since 1.3.3
+ *
+ * @return bool True if the current user may write the shared file.
+ */
+function ayudawp_acs_can_write_shared_robots() {
+	return is_multisite()
+		? current_user_can( 'manage_network_options' )
+		: current_user_can( 'manage_options' );
+}
+
+/**
+ * Whether a physical robots.txt exists at the root of the install.
+ *
+ * Answered with file_exists() rather than WP_Filesystem because it is only ever
+ * used to word a notice, and initialising the filesystem for that is wasteful.
+ * Same approach as native-aeo-pack's htaccess_rule_present().
+ *
+ * @since 1.3.3
+ *
+ * @return bool True if the file is there.
+ */
+function ayudawp_acs_physical_robots_exists() {
+	return file_exists( ABSPATH . 'robots.txt' );
+}
+
+/**
+ * Whether the physical robots.txt is out of reach for the current user.
+ *
+ * Used to explain on screen why saving settings does not change the file.
+ * Only ever true on a network: on a single site the settings page already
+ * requires manage_options, which is the same bar the file has.
+ *
+ * @since 1.3.3
+ *
+ * @return bool True when the file is a network-only decision for this user.
+ */
+function ayudawp_acs_physical_robots_is_network_only() {
+	return is_multisite() && ! ayudawp_acs_can_write_shared_robots();
+}
+
+/**
  * Generate Content Signals text
  *
  * @return string Generated Content Signals block for robots.txt.
@@ -187,6 +242,13 @@ function ayudawp_acs_get_legal_text() {
  * @return bool True on success, false on failure.
  */
 function ayudawp_acs_create_physical_robots() {
+	// The file is shared by the whole network, so the bar is the network
+	// capability. Checked here and not only at the caller: every writer of this
+	// file carries its own gate, so a future caller cannot bypass it.
+	if ( ! ayudawp_acs_can_write_shared_robots() ) {
+		return false;
+	}
+
 	if ( ! ayudawp_acs_init_filesystem() ) {
 		return false;
 	}
@@ -234,6 +296,13 @@ function ayudawp_acs_create_physical_robots() {
  * @return bool True on success, false on failure.
  */
 function ayudawp_acs_update_physical_robots( $settings = null ) {
+	// Same shared file, same bar. Note this runs on every save once the file
+	// exists, whatever the create_physical_robots setting says: that setting
+	// only governs creating the file, not rewriting it.
+	if ( ! ayudawp_acs_can_write_shared_robots() ) {
+		return false;
+	}
+
 	if ( ! ayudawp_acs_init_filesystem() ) {
 		return false;
 	}
@@ -296,12 +365,57 @@ function ayudawp_acs_update_physical_robots( $settings = null ) {
 }
 
 /**
+ * Tell a subsite administrator why the physical robots.txt did not change.
+ *
+ * Saying it beats failing silently: the settings themselves were saved, and
+ * the signals do reach the crawlers through the virtual robots.txt, which is
+ * per site. Only the shared file on disk is out of reach.
+ *
+ * Registered through add_settings_error(), which options.php stores in the
+ * settings_errors transient before redirecting (wp-admin/options.php:367-376),
+ * so the notice survives the redirect and shows on the settings page.
+ *
+ * @since 1.3.3
+ */
+function ayudawp_acs_notify_network_only() {
+	if ( ! function_exists( 'add_settings_error' ) ) {
+		return;
+	}
+
+	// What the site actually serves decides which half of the story is true, so
+	// check the file rather than assume the reassuring case.
+	if ( ayudawp_acs_physical_robots_exists() ) {
+		$message = __( 'Your settings were saved, but the robots.txt file was not changed: it is a physical file at the root of the network, shared by every site on it, so only a network administrator can write it. While that file exists it is what every site serves, so your Content Signals do not reach robots.txt. The HTML meta tag, HTTP header and TDMRep surfaces below are per site and do work. Ask your network administrator to update the shared file.', 'ai-content-signals' );
+	} else {
+		$message = __( 'Your settings were saved. The physical robots.txt file was not created: it would sit at the root of the network, shared by every site on it, so only a network administrator can create it. Your Content Signals are served through this site own virtual robots.txt, which works normally.', 'ai-content-signals' );
+	}
+
+	add_settings_error(
+		'ayudawp_acs',
+		'ayudawp_acs_robots_network_only',
+		esc_html( $message ),
+		'warning'
+	);
+}
+
+/**
  * Hook to update robots.txt after settings are saved
  *
  * @param array $old_value Previous settings.
  * @param array $new_value New settings.
  */
 function ayudawp_acs_update_after_save( $old_value, $new_value ) {
+	// Bail before touching the filesystem at all. The write functions carry
+	// their own gate, so this is not what makes the save safe; it saves the
+	// pointless work on every subsite save, and it is where there is enough
+	// context to explain the outcome on screen.
+	if ( ! ayudawp_acs_can_write_shared_robots() ) {
+		if ( ayudawp_acs_physical_robots_is_network_only() ) {
+			ayudawp_acs_notify_network_only();
+		}
+		return;
+	}
+
 	ayudawp_acs_update_physical_robots( $new_value );
 }
 add_action( 'update_option_ayudawp_acs_settings', 'ayudawp_acs_update_after_save', 10, 2 );
@@ -313,6 +427,13 @@ add_action( 'update_option_ayudawp_acs_settings', 'ayudawp_acs_update_after_save
  * @param mixed  $value  Option value.
  */
 function ayudawp_acs_update_after_add( $option, $value ) {
+	// Same reasoning as ayudawp_acs_update_after_save(). No notice here: this
+	// fires on activation, where the administrator did not ask for anything to
+	// be written and a warning would only be noise.
+	if ( ! ayudawp_acs_can_write_shared_robots() ) {
+		return;
+	}
+
 	ayudawp_acs_update_physical_robots( $value );
 }
 add_action( 'add_option_ayudawp_acs_settings', 'ayudawp_acs_update_after_add', 10, 2 );
@@ -325,6 +446,16 @@ add_action( 'add_option_ayudawp_acs_settings', 'ayudawp_acs_update_after_add', 1
  * @return bool True on success, false on failure.
  */
 function ayudawp_acs_remove_from_physical_robots() {
+	// Same shared file, same bar, with one documented exception: during
+	// uninstall there is no user in context (WP-CLI, cron), and core has
+	// already authorised the actor, because delete_plugins maps to
+	// do_not_allow for anyone who is not a super admin on a network
+	// (wp-includes/capabilities.php:619-643, WordPress 7.1). WP_UNINSTALL_PLUGIN
+	// is defined by wp_uninstall_plugin() alone, never by a request.
+	if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) && ! ayudawp_acs_can_write_shared_robots() ) {
+		return false;
+	}
+
 	if ( ! ayudawp_acs_init_filesystem() ) {
 		return false;
 	}

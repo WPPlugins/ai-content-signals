@@ -16,15 +16,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Add Content Signals to virtual robots.txt
  *
- * @param string $output Current robots.txt output.
- * @param string $public Blog visibility setting.
+ * The block is added whether or not the site asks search engines not to index
+ * it. Until 1.3.3 this function returned early when $public was the string '0',
+ * but core passes a boolean (`(bool) get_option( 'blog_public' )`,
+ * wp-includes/functions.php:1726 in 7.1.4), so the check never fired for the
+ * robots.txt WordPress serves, and the block has always been there. It only
+ * fired when another plugin passed the raw option, as Visibility does when it
+ * seeds a physical file, which left the block out of that file alone. Dropped
+ * so every path agrees with what sites have always been served: a reservation
+ * such as ai-train=no is worth declaring on a site that is not indexed too.
+ *
+ * @param string      $output Current robots.txt output.
+ * @param bool|string $public Whether the site is public. Unused, see above.
  * @return string Modified robots.txt output.
  */
-function ayudawp_acs_modify_robots( $output, $public ) {
-	if ( '0' === $public ) {
-		return $output;
-	}
-
+function ayudawp_acs_modify_robots( $output, $public ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature, see the docblock.
 	$content_signals = ayudawp_acs_generate_content_signals();
 
 	if ( ! empty( $content_signals ) ) {
@@ -107,6 +113,70 @@ function ayudawp_acs_physical_robots_is_network_only() {
 }
 
 /**
+ * Crawler tokens that control how content is used, not whether it is fetched.
+ *
+ * Google-Extended and Applebot-Extended never crawl on their own: they are read
+ * from robots.txt only to decide whether already fetched content may be used to
+ * train models, and they are controlled with Allow/Disallow, not with
+ * Content-Signal. For them, "AI Train: No" has to be written as a Disallow.
+ *
+ * @since 1.3.4
+ *
+ * @return array<int,string>
+ */
+function ayudawp_acs_usage_control_tokens() {
+	/**
+	 * Filter the crawler tokens whose robots.txt rule expresses the AI training
+	 * preference itself.
+	 *
+	 * @since 1.3.4
+	 *
+	 * @param array<int,string> $tokens Default: Google-Extended, Applebot-Extended.
+	 */
+	return (array) apply_filters( 'ayudawp_acs_usage_control_tokens', array( 'Google-Extended', 'Applebot-Extended' ) );
+}
+
+/**
+ * The rule line that closes one of our robots.txt groups.
+ *
+ * Every group needs a rule after its User-Agent line. Parsers skip lines they do
+ * not know, Content-Signal included, so without a rule the next User-Agent line
+ * would join this group (google/robotstxt only starts a new group after an allow
+ * or disallow line, RobotsMatcher::HandleUserAgent()).
+ *
+ * The rule is an empty Disallow, which grants and forbids nothing: an empty
+ * pattern matches with priority 0, and the parser treats a matching group whose
+ * rules are all priority 0 as allowed (RobotsMatcher::disallow()). Until 1.3.3
+ * it was "Allow: /", and that did grant something. Groups for the same crawler
+ * are merged, and with an Allow and a Disallow of the same length the Allow
+ * wins (RFC 9309, 2.2.2), so our Allow undid the "Disallow: /" that VigIA or
+ * Visibility write to block a crawler, and the one of anyone writing
+ * "User-agent: *" with "Disallow: /". This plugin declares how content may be
+ * used; it never opens access.
+ *
+ * The one exception is a usage control token (see
+ * ayudawp_acs_usage_control_tokens()) whose AI training preference is "no":
+ * that preference is only ever read from its Disallow.
+ *
+ * @since 1.3.4
+ *
+ * @param string $agent    User-Agent of the group.
+ * @param string $ai_train Effective AI training preference for it: 'yes', 'no' or ''.
+ * @return string Rule line, with its trailing newline.
+ */
+function ayudawp_acs_group_rule( $agent, $ai_train ) {
+	if ( 'no' === $ai_train ) {
+		foreach ( ayudawp_acs_usage_control_tokens() as $token ) {
+			if ( 0 === strcasecmp( trim( (string) $agent ), trim( (string) $token ) ) ) {
+				return "Disallow: /\n";
+			}
+		}
+	}
+
+	return "Disallow:\n";
+}
+
+/**
  * Generate Content Signals text
  *
  * @return string Generated Content Signals block for robots.txt.
@@ -137,13 +207,19 @@ function ayudawp_acs_generate_content_signals() {
 	if ( ! empty( $signals ) ) {
 		$output .= "User-Agent: *\n";
 		$output .= 'Content-Signal: ' . implode( ', ', $signals ) . "\n";
-		$output .= "Allow: /\n\n";
+		$output .= ayudawp_acs_group_rule( '*', '' ) . "\n";
 	}
 
 	// Bot-specific settings.
 	$bot_settings = $settings['bot_settings'] ?? array();
 
 	foreach ( $bot_settings as $bot => $bot_data ) {
+		// Visibility writes the rules for this crawler: it wins, and a second
+		// group of ours would only be merged with its own.
+		if ( AICS_Sibling_Visibility::is_agent_ceded( $bot ) ) {
+			continue;
+		}
+
 		$bot_signals = array();
 
 		// Values stored before 1.3.2 were not checked against the vocabulary, so normalize on the way out too.
@@ -162,9 +238,14 @@ function ayudawp_acs_generate_content_signals() {
 		}
 
 		if ( ! empty( $bot_signals ) ) {
+			// A group of its own takes the crawler out of the User-Agent: * group,
+			// so the training preference that counts for the rule is its override
+			// or, failing that, the global one.
+			$bot_train = '' !== $bot_ai_train ? $bot_ai_train : $effective['ai_train'];
+
 			$output .= 'User-Agent: ' . $bot . "\n";
 			$output .= 'Content-Signal: ' . implode( ', ', $bot_signals ) . "\n";
-			$output .= "Allow: /\n\n";
+			$output .= ayudawp_acs_group_rule( $bot, $bot_train ) . "\n";
 		}
 	}
 
@@ -172,6 +253,10 @@ function ayudawp_acs_generate_content_signals() {
 	$custom_bots = $settings['custom_bots'] ?? array();
 	foreach ( $custom_bots as $bot ) {
 		if ( empty( $bot['name'] ) ) {
+			continue;
+		}
+
+		if ( AICS_Sibling_Visibility::is_agent_ceded( $bot['name'] ) ) {
 			continue;
 		}
 
@@ -200,7 +285,7 @@ function ayudawp_acs_generate_content_signals() {
 		if ( ! empty( $custom_signals ) ) {
 			$output .= 'User-Agent: ' . $bot['name'] . "\n";
 			$output .= 'Content-Signal: ' . implode( ', ', $custom_signals ) . "\n";
-			$output .= "Allow: /\n\n";
+			$output .= ayudawp_acs_group_rule( $bot['name'], $ai_train_value ) . "\n";
 		}
 	}
 
@@ -316,8 +401,10 @@ function ayudawp_acs_update_physical_robots( $settings = null ) {
 	}
 
 	// Create physical robots.txt if option is enabled and file doesn't exist.
+	// While Visibility's physical mode is on, whether the file exists is its
+	// decision, not ours (AICS_Sibling_Visibility): we only keep our block in it.
 	if ( ! $wp_filesystem->exists( $robots_file ) ) {
-		if ( ( $settings['create_physical_robots'] ?? 'no' ) === 'yes' ) {
+		if ( ( $settings['create_physical_robots'] ?? 'no' ) === 'yes' && ! AICS_Sibling_Visibility::should_defer( 'physical_robots' ) ) {
 			ayudawp_acs_create_physical_robots();
 		} else {
 			return false;
@@ -437,6 +524,100 @@ function ayudawp_acs_update_after_add( $option, $value ) {
 	ayudawp_acs_update_physical_robots( $value );
 }
 add_action( 'add_option_ayudawp_acs_settings', 'ayudawp_acs_update_after_add', 10, 2 );
+
+/**
+ * The marked block of this plugin, without the line that changes on every run.
+ *
+ * @since 1.3.4
+ *
+ * @param string $text robots.txt content or a generated block.
+ * @return string|null The block without its "# Generated on" line, or null if there is none.
+ */
+function ayudawp_acs_comparable_block( $text ) {
+	if ( ! preg_match( '/# BEGIN AI Content Signals\n.*?# END AI Content Signals/s', (string) $text, $matches ) ) {
+		return null;
+	}
+
+	return trim( (string) preg_replace( '/^# Generated on [^\n]*\n/m', '', $matches[0] ) );
+}
+
+/**
+ * Whether the physical robots.txt holds a block of ours that no longer matches.
+ *
+ * Only a block that is already in the file counts: a file without one is not
+ * stale, it simply is not ours.
+ *
+ * @since 1.3.4
+ *
+ * @return bool True if our block is in the file and differs from what we generate now.
+ */
+function ayudawp_acs_physical_block_is_stale() {
+	if ( ! ayudawp_acs_physical_robots_exists() || ! ayudawp_acs_init_filesystem() ) {
+		return false;
+	}
+
+	global $wp_filesystem;
+	$current = $wp_filesystem->get_contents( ABSPATH . 'robots.txt' );
+	if ( false === $current ) {
+		return false;
+	}
+
+	$in_file = ayudawp_acs_comparable_block( $current );
+
+	return null !== $in_file && ayudawp_acs_comparable_block( ayudawp_acs_generate_content_signals() ) !== $in_file;
+}
+
+/**
+ * Bring our block in the physical robots.txt up to date when it no longer matches.
+ *
+ * The block in a physical file is only written when this plugin's settings are
+ * saved, so it went stale whenever what we generate changed for any other
+ * reason: an update of the plugin that changes the output (1.3.4 does), or
+ * Visibility starting or stopping to handle a crawler. It also lands in files
+ * we did not write: Visibility seeds the physical robots.txt it creates with
+ * the virtual one, our block included, and from then on nobody refreshed it.
+ *
+ * Runs on admin_init and is cheap when there is nothing to do: one
+ * file_exists() unless a physical file is there. It only refreshes a block that
+ * is already in the file (never adds one, never creates the file), under the
+ * same capability as every other writer of the file.
+ *
+ * Single sites only. On a network the file is shared and the settings it would
+ * be rewritten from are per site, saved by administrators who need no network
+ * rights to save them (see ayudawp_acs_can_write_shared_robots()). Rewriting
+ * the file because a network administrator happens to open a dashboard would
+ * let those settings decide what the whole network serves without anybody with
+ * network rights choosing to write it, which is the line 1.3.3 drew. There the
+ * block is refreshed when a network administrator saves the settings, as
+ * before, and the settings page tells them when it is out of date.
+ *
+ * @since 1.3.4
+ *
+ * @return bool True if the file was rewritten.
+ */
+function ayudawp_acs_maybe_refresh_physical_robots() {
+	if ( is_multisite() || wp_doing_ajax() ) {
+		return false;
+	}
+
+	if ( ! ayudawp_acs_can_write_shared_robots() || ! ayudawp_acs_physical_block_is_stale() ) {
+		return false;
+	}
+
+	return (bool) ayudawp_acs_update_physical_robots();
+}
+add_action( 'admin_init', 'ayudawp_acs_maybe_refresh_physical_robots' );
+
+/**
+ * Forget what was read from Visibility when its settings change in this request.
+ *
+ * @since 1.3.4
+ */
+function ayudawp_acs_reset_sibling_memo() {
+	AICS_Sibling_Visibility::reset();
+}
+add_action( 'update_option_native_aeo_pack_settings', 'ayudawp_acs_reset_sibling_memo' );
+add_action( 'add_option_native_aeo_pack_settings', 'ayudawp_acs_reset_sibling_memo' );
 
 /**
  * Remove Content Signals from physical robots.txt

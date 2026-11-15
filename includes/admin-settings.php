@@ -129,7 +129,7 @@ function ayudawp_acs_admin_assets( $hook ) {
 		return;
 	}
 
-	// Load Thickbox for the "Get VigIA" plugin install modal in the sibling notice.
+	// Load Thickbox for the "Get VigIA" and "Get Visibility" install modals in the sibling notices.
 	add_thickbox();
 
 	// Enqueue CSS.
@@ -297,6 +297,15 @@ function ayudawp_acs_admin_notices() {
 			esc_html_e( 'If you uninstall the plugin, the file will remain but Content Signals lines will be automatically removed.', 'ai-content-signals' );
 			echo ' <a href="' . esc_url( $robots_url ) . '" target="_blank">' . esc_html__( 'View robots.txt', 'ai-content-signals' ) . ' &nearr;</a>';
 			echo '</p></div>';
+
+			// On a network the block is not refreshed on its own (see
+			// ayudawp_acs_maybe_refresh_physical_robots()), so say when it is behind.
+			if ( is_multisite() && ayudawp_acs_physical_block_is_stale() ) {
+				echo '<div class="notice notice-warning"><p>';
+				echo '<strong>' . esc_html__( 'The Content Signals block in robots.txt is out of date:', 'ai-content-signals' ) . '</strong> ';
+				esc_html_e( 'It does not match what this site would write now, for instance after a plugin update or a change in Visibility. The file is shared by the whole network, so it is only rewritten when a network administrator saves these settings. Save them to update it.', 'ai-content-signals' );
+				echo '</p></div>';
+			}
 		} else {
 			echo '<div class="notice notice-error"><p>';
 			echo '<strong>' . esc_html__( 'Warning - Cannot write to robots.txt!', 'ai-content-signals' ) . '</strong><br>';
@@ -319,8 +328,11 @@ function ayudawp_acs_admin_notices() {
 			echo '</p></div>';
 		}
 	} else {
-		$settings       = get_option( 'ayudawp_acs_settings', array() );
-		$create_enabled = ( $settings['create_physical_robots'] ?? 'no' ) === 'yes';
+		$settings = get_option( 'ayudawp_acs_settings', array() );
+		// While Visibility's physical mode is on, this plugin does not create the
+		// file (it is Visibility's decision), so promising it here would be false.
+		$create_enabled = ( $settings['create_physical_robots'] ?? 'no' ) === 'yes'
+			&& ! AICS_Sibling_Visibility::should_defer( 'physical_robots' );
 
 		if ( $create_enabled && $wp_filesystem->is_writable( ABSPATH ) ) {
 			echo '<div class="notice notice-warning"><p>';
@@ -378,6 +390,101 @@ function ayudawp_acs_vigia_notice() {
 		</p>
 	</div>
 	<?php
+}
+
+/**
+ * Notice above the per-crawler settings about Visibility, in three states.
+ *
+ * Same three states VigIA shows for the pieces Visibility can take over
+ * (vigia/includes/class-extras-page.php, render_visibility_signal_notice()):
+ *   - Visibility writes robots.txt rules for AI crawlers: it wins for those
+ *     crawlers, which are dimmed below.
+ *   - Visibility is active with that off: recommend turning it on there.
+ *   - Visibility is not installed: recommend it, with an install link.
+ *
+ * @since 1.3.4
+ */
+function ayudawp_acs_visibility_robots_notice() {
+	$name = AICS_Sibling_Visibility::name();
+	$url  = AICS_Sibling_Visibility::settings_url();
+
+	if ( AICS_Sibling_Visibility::should_defer( 'robots' ) ) {
+		$count = count( AICS_Sibling_Visibility::ceded_agents() );
+		?>
+		<div class="notice notice-info inline ayudawp-acs-visibility-notice">
+			<p>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: Visibility plugin name; 2: number of AI crawlers. */
+						_n(
+							'%1$s is active and writes the robots.txt rules for %2$d AI crawler. For that crawler %1$s wins: AI Content Signals writes nothing of its own for it, and it is dimmed below.',
+							'%1$s is active and writes the robots.txt rules for %2$d AI crawlers. For those crawlers %1$s wins: AI Content Signals writes nothing of its own for them, and they are dimmed below.',
+							$count,
+							'ai-content-signals'
+						),
+						$name,
+						$count
+					)
+				);
+				echo ' ';
+				esc_html_e( 'Your global signals (User-Agent: *) and the settings for every other crawler are still written from here.', 'ai-content-signals' );
+				if ( '' !== $url ) {
+					echo ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Open the robots.txt settings of Visibility', 'ai-content-signals' ) . '</a>';
+				}
+				?>
+			</p>
+		</div>
+		<?php
+		return;
+	}
+
+	if ( AICS_Sibling_Visibility::is_active() ) {
+		?>
+		<div class="notice notice-info inline ayudawp-acs-visibility-notice">
+			<p>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: %s: Visibility plugin name. */
+						__( '%s is active. To block AI crawlers in robots.txt, and not only declare how they may use your content, turn on its AI crawler block and manage it from one place. Crawlers blocked there are then left to it here.', 'ai-content-signals' ),
+						$name
+					)
+				);
+				if ( '' !== $url ) {
+					echo ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Open the robots.txt settings of Visibility', 'ai-content-signals' ) . '</a>';
+				}
+				?>
+			</p>
+		</div>
+		<?php
+		return;
+	}
+	?>
+	<div class="notice notice-warning inline ayudawp-acs-visibility-notice">
+		<p>
+			<?php esc_html_e( 'This plugin declares how AI crawlers may use your content. To also block the AI crawlers you choose in robots.txt, Visibility does it from the same family of plugins, and when both are active Visibility takes care of those crawlers.', 'ai-content-signals' ); ?>
+			<a href="<?php echo esc_url( AICS_Sibling_Visibility::install_url() ); ?>" class="thickbox"><?php esc_html_e( 'Get Visibility', 'ai-content-signals' ); ?></a>
+		</p>
+	</div>
+	<?php
+}
+
+/**
+ * Print a hidden copy of a value whose control is disabled.
+ *
+ * A disabled control is not sent with the form, so without this saving the page
+ * would drop what was stored for a crawler while Visibility handles it, and it
+ * would be gone when Visibility stops. The copy goes through the same
+ * sanitizer as the control would.
+ *
+ * @since 1.3.4
+ *
+ * @param string $name  Field name.
+ * @param string $value Stored value.
+ */
+function ayudawp_acs_hidden_copy( $name, $value ) {
+	echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
 }
 
 /**
@@ -468,12 +575,50 @@ function ayudawp_acs_settings_page() {
 						<?php if ( ayudawp_acs_physical_robots_is_network_only() ) : ?>
 							<?php // No checkbox on a subsite: the file belongs to the network, so offering a toggle that cannot act would be a lie. The stored value is preserved on save, see ayudawp_acs_sanitize_physical_robots_toggle(). ?>
 							<p class="description"><?php esc_html_e( 'Not available on this site. The file would sit at the root of the network and be shared by every site on it, so only a network administrator can create it.', 'ai-content-signals' ); ?></p>
+						<?php elseif ( AICS_Sibling_Visibility::should_defer( 'physical_robots' ) ) : ?>
+							<?php // Visibility's physical mode is on, so it decides whether the file exists. The stored value travels in a hidden copy, see ayudawp_acs_hidden_copy(). ?>
+						<div class="ayudawp-acs-ceded">
+							<label>
+								<input type="checkbox" value="yes" <?php checked( $settings['create_physical_robots'] ?? 'no', 'yes' ); ?> disabled>
+								<?php esc_html_e( 'Create physical robots.txt file if it doesn\'t exist', 'ai-content-signals' ); ?>
+							</label>
+							<?php ayudawp_acs_hidden_copy( 'ayudawp_acs_settings[create_physical_robots]', ( ( $settings['create_physical_robots'] ?? 'no' ) === 'yes' ) ? 'yes' : 'no' ); ?>
+						</div>
+						<p class="description">
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: %s: Visibility plugin name. */
+									__( '%s manages the physical robots.txt (its physical mode is on), so it decides whether the file exists. AI Content Signals keeps its own block inside the file up to date.', 'ai-content-signals' ),
+									AICS_Sibling_Visibility::name()
+								)
+							);
+							?>
+						</p>
 						<?php else : ?>
 						<label>
 							<input type="checkbox" name="ayudawp_acs_settings[create_physical_robots]" value="yes" <?php checked( $settings['create_physical_robots'] ?? 'no', 'yes' ); ?>>
 							<?php esc_html_e( 'Create physical robots.txt file if it doesn\'t exist', 'ai-content-signals' ); ?>
 						</label>
 						<p class="description"><?php esc_html_e( 'This will create a basic robots.txt file with WordPress default rules plus Content Signals. Only works if the root directory is writable.', 'ai-content-signals' ); ?></p>
+							<?php if ( AICS_Sibling_Visibility::is_active() ) : ?>
+						<p class="description">
+								<?php
+								echo esc_html(
+									sprintf(
+										/* translators: %s: Visibility plugin name. */
+										__( '%s can also manage a physical robots.txt. If you use it, turn on its physical mode there: it then decides whether the file exists, and this option is dimmed.', 'ai-content-signals' ),
+										AICS_Sibling_Visibility::name()
+									)
+								);
+								?>
+						</p>
+							<?php else : ?>
+						<p class="description">
+								<?php esc_html_e( 'Visibility, from the same family of plugins, can also manage a physical robots.txt together with its other robots.txt settings.', 'ai-content-signals' ); ?>
+							<a href="<?php echo esc_url( AICS_Sibling_Visibility::install_url() ); ?>" class="thickbox"><?php esc_html_e( 'Get Visibility', 'ai-content-signals' ); ?></a>
+						</p>
+							<?php endif; ?>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -520,6 +665,8 @@ function ayudawp_acs_settings_page() {
 			<h2><?php esc_html_e( 'Individual bot settings', 'ai-content-signals' ); ?></h2>
 			<p class="description"><?php esc_html_e( 'Configure specific permissions for each AI bot. Select "Use global" to inherit the default settings above.', 'ai-content-signals' ); ?></p>
 
+			<?php ayudawp_acs_visibility_robots_notice(); ?>
+
 			<table class="widefat ayudawp-acs-bots-table">
 				<thead>
 					<tr>
@@ -533,29 +680,51 @@ function ayudawp_acs_settings_page() {
 					<?php
 					foreach ( $predefined_bots as $bot_key => $bot_name ) :
 						$bot_settings = $settings['bot_settings'][ $bot_key ] ?? array();
+						$bot_field    = 'ayudawp_acs_settings[bot_settings][' . $bot_key . ']';
+						$bot_ceded    = AICS_Sibling_Visibility::is_agent_ceded( $bot_key );
 						?>
-					<tr>
-						<td><strong><?php echo esc_html( $bot_name ); ?></strong><br><code><?php echo esc_html( $bot_key ); ?></code></td>
+					<tr<?php echo $bot_ceded ? ' class="ayudawp-acs-ceded"' : ''; ?>>
 						<td>
-							<select name="ayudawp_acs_settings[bot_settings][<?php echo esc_attr( $bot_key ); ?>][search]">
+							<strong><?php echo esc_html( $bot_name ); ?></strong><br><code><?php echo esc_html( $bot_key ); ?></code>
+							<?php if ( $bot_ceded ) : ?>
+							<br><span class="ayudawp-acs-ceded-badge"><?php echo esc_html( sprintf( /* translators: %s: Visibility plugin name. */ __( 'Handled by %s', 'ai-content-signals' ), AICS_Sibling_Visibility::name() ) ); ?></span>
+							<?php endif; ?>
+						</td>
+						<td>
+							<select name="<?php echo esc_attr( $bot_field . '[search]' ); ?>" <?php disabled( $bot_ceded ); ?>>
 								<option value="" <?php selected( $bot_settings['search'] ?? '', '' ); ?>><?php esc_html_e( 'Use global', 'ai-content-signals' ); ?></option>
 								<option value="yes" <?php selected( $bot_settings['search'] ?? '', 'yes' ); ?>><?php esc_html_e( 'Yes', 'ai-content-signals' ); ?></option>
 								<option value="no" <?php selected( $bot_settings['search'] ?? '', 'no' ); ?>><?php esc_html_e( 'No', 'ai-content-signals' ); ?></option>
 							</select>
+							<?php
+							if ( $bot_ceded ) {
+								ayudawp_acs_hidden_copy( $bot_field . '[search]', $bot_settings['search'] ?? '' );
+							}
+							?>
 						</td>
 						<td>
-							<select name="ayudawp_acs_settings[bot_settings][<?php echo esc_attr( $bot_key ); ?>][ai_input]">
+							<select name="<?php echo esc_attr( $bot_field . '[ai_input]' ); ?>" <?php disabled( $bot_ceded ); ?>>
 								<option value="" <?php selected( $bot_settings['ai_input'] ?? '', '' ); ?>><?php esc_html_e( 'Use global', 'ai-content-signals' ); ?></option>
 								<option value="yes" <?php selected( $bot_settings['ai_input'] ?? '', 'yes' ); ?>><?php esc_html_e( 'Yes', 'ai-content-signals' ); ?></option>
 								<option value="no" <?php selected( $bot_settings['ai_input'] ?? '', 'no' ); ?>><?php esc_html_e( 'No', 'ai-content-signals' ); ?></option>
 							</select>
+							<?php
+							if ( $bot_ceded ) {
+								ayudawp_acs_hidden_copy( $bot_field . '[ai_input]', $bot_settings['ai_input'] ?? '' );
+							}
+							?>
 						</td>
 						<td>
-							<select name="ayudawp_acs_settings[bot_settings][<?php echo esc_attr( $bot_key ); ?>][ai_train]">
+							<select name="<?php echo esc_attr( $bot_field . '[ai_train]' ); ?>" <?php disabled( $bot_ceded ); ?>>
 								<option value="" <?php selected( $bot_settings['ai_train'] ?? '', '' ); ?>><?php esc_html_e( 'Use global', 'ai-content-signals' ); ?></option>
 								<option value="yes" <?php selected( $bot_settings['ai_train'] ?? '', 'yes' ); ?>><?php esc_html_e( 'Yes', 'ai-content-signals' ); ?></option>
 								<option value="no" <?php selected( $bot_settings['ai_train'] ?? '', 'no' ); ?>><?php esc_html_e( 'No', 'ai-content-signals' ); ?></option>
 							</select>
+							<?php
+							if ( $bot_ceded ) {
+								ayudawp_acs_hidden_copy( $bot_field . '[ai_train]', $bot_settings['ai_train'] ?? '' );
+							}
+							?>
 						</td>
 					</tr>
 					<?php endforeach; ?>
@@ -571,29 +740,43 @@ function ayudawp_acs_settings_page() {
 				$custom_bots = $settings['custom_bots'] ?? array();
 				if ( ! empty( $custom_bots ) ) :
 					foreach ( $custom_bots as $index => $bot ) :
+						$custom_field = 'ayudawp_acs_settings[custom_bots][' . $index . ']';
+						$custom_ceded = AICS_Sibling_Visibility::is_agent_ceded( $bot['name'] ?? '' );
 						?>
-				<div class="ayudawp-acs-custom-bot-row">
-					<input type="text" name="ayudawp_acs_settings[custom_bots][<?php echo esc_attr( $index ); ?>][name]"
+				<div class="ayudawp-acs-custom-bot-row<?php echo $custom_ceded ? ' ayudawp-acs-ceded' : ''; ?>">
+					<input type="text" name="<?php echo esc_attr( $custom_field . '[name]' ); ?>"
 						   value="<?php echo esc_attr( $bot['name'] ?? '' ); ?>"
-						   placeholder="<?php esc_attr_e( 'Bot User-Agent (e.g., NewAIBot)', 'ai-content-signals' ); ?>">
+						   placeholder="<?php esc_attr_e( 'Bot User-Agent (e.g., NewAIBot)', 'ai-content-signals' ); ?>"
+						   <?php echo $custom_ceded ? 'readonly' : ''; ?>>
 
-					<select name="ayudawp_acs_settings[custom_bots][<?php echo esc_attr( $index ); ?>][search]">
+					<select name="<?php echo esc_attr( $custom_field . '[search]' ); ?>" <?php disabled( $custom_ceded ); ?>>
 						<option value="" <?php selected( $bot['search'] ?? '', '' ); ?>><?php esc_html_e( 'Search: Global', 'ai-content-signals' ); ?></option>
 						<option value="yes" <?php selected( $bot['search'] ?? '', 'yes' ); ?>><?php esc_html_e( 'Search: Yes', 'ai-content-signals' ); ?></option>
 						<option value="no" <?php selected( $bot['search'] ?? '', 'no' ); ?>><?php esc_html_e( 'Search: No', 'ai-content-signals' ); ?></option>
 					</select>
 
-					<select name="ayudawp_acs_settings[custom_bots][<?php echo esc_attr( $index ); ?>][ai_input]">
+					<select name="<?php echo esc_attr( $custom_field . '[ai_input]' ); ?>" <?php disabled( $custom_ceded ); ?>>
 						<option value="" <?php selected( $bot['ai_input'] ?? '', '' ); ?>><?php esc_html_e( 'AI Input: Global', 'ai-content-signals' ); ?></option>
 						<option value="yes" <?php selected( $bot['ai_input'] ?? '', 'yes' ); ?>><?php esc_html_e( 'AI Input: Yes', 'ai-content-signals' ); ?></option>
 						<option value="no" <?php selected( $bot['ai_input'] ?? '', 'no' ); ?>><?php esc_html_e( 'AI Input: No', 'ai-content-signals' ); ?></option>
 					</select>
 
-					<select name="ayudawp_acs_settings[custom_bots][<?php echo esc_attr( $index ); ?>][ai_train]">
+					<select name="<?php echo esc_attr( $custom_field . '[ai_train]' ); ?>" <?php disabled( $custom_ceded ); ?>>
 						<option value="" <?php selected( $bot['ai_train'] ?? '', '' ); ?>><?php esc_html_e( 'AI Train: Global', 'ai-content-signals' ); ?></option>
 						<option value="yes" <?php selected( $bot['ai_train'] ?? '', 'yes' ); ?>><?php esc_html_e( 'AI Train: Yes', 'ai-content-signals' ); ?></option>
 						<option value="no" <?php selected( $bot['ai_train'] ?? '', 'no' ); ?>><?php esc_html_e( 'AI Train: No', 'ai-content-signals' ); ?></option>
 					</select>
+
+						<?php
+						if ( $custom_ceded ) {
+							ayudawp_acs_hidden_copy( $custom_field . '[search]', $bot['search'] ?? '' );
+							ayudawp_acs_hidden_copy( $custom_field . '[ai_input]', $bot['ai_input'] ?? '' );
+							ayudawp_acs_hidden_copy( $custom_field . '[ai_train]', $bot['ai_train'] ?? '' );
+							?>
+					<span class="ayudawp-acs-ceded-badge"><?php echo esc_html( sprintf( /* translators: %s: Visibility plugin name. */ __( 'Handled by %s', 'ai-content-signals' ), AICS_Sibling_Visibility::name() ) ); ?></span>
+							<?php
+						}
+						?>
 
 					<button type="button" class="button ayudawp-acs-remove-bot"><?php esc_html_e( 'Remove', 'ai-content-signals' ); ?></button>
 				</div>

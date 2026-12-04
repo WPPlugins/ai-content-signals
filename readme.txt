@@ -2,9 +2,9 @@
 Contributors: fernandot, ayudawp
 Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.4
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,8 @@ Control how AI uses your content — search, AI answers or training — via robo
 AI Content Signals lets you declare, in a machine-readable way, how AI systems may use your content: for search indexing, real-time AI answers (RAG), or model training. It started with Cloudflare's Content Signals in robots.txt and now expresses the same preferences across several surfaces, so more crawlers and tools can read them:
 
 * **robots.txt** — Cloudflare Content Signals (search / ai-input / ai-train)
+* **robots.txt** — the shared AI training group (`User-Agent: __usage_ai-training`) that Google and Microsoft have announced they will honor
+* **Bing page-level preferences** — `ai-training` and `ai-grounding` in a Bingbot meta tag and `X-Robots-Tag` header
 * **HTTP header** — `X-Robots-Tag: noai, noimageai`
 * **HTML meta** — robots `noai, noimageai`
 * **/.well-known/tdmrep.json** — W3C Text and Data Mining Reservation Protocol
@@ -32,6 +34,8 @@ You set three preferences, and AI Content Signals expresses each one in the righ
 
 These three come from Cloudflare's Content Signals vocabulary, written to your robots.txt. When you deny AI training, the same opt-out is also emitted on any other surface you enable: `noai, noimageai` in an HTML meta tag and an `X-Robots-Tag` header, plus a `tdm-reservation` in your TDMRep manifest. Declaring the same preference in several places means a crawler that ignores one signal may still honor another.
 
+Two more surfaces are aimed at specific readers. The shared AI training group in robots.txt turns ai-train=no into the preference Google and Microsoft will read. Bing's page-level preferences carry ai-train=no and ai-input=no, and are how your AI input preference reaches Bing, which does not accept grounding in robots.txt.
+
 **Key Features**
 
 * Easy-to-use settings page in WordPress admin
@@ -47,13 +51,14 @@ These three come from Cloudflare's Content Signals vocabulary, written to your r
 * Works with existing robots.txt from SEO plugins
 * Automatic sitemap detection and inclusion
 * Optional extra output surfaces: HTML robots meta tag (noai, noimageai), X-Robots-Tag header, and a W3C TDMRep file at /.well-known/tdmrep.json
+* Optional shared AI training group in robots.txt and Bing page-level AI preferences
 
 **Supported Bots**
 
-The plugin includes predefined settings for 28 major AI crawlers:
+The plugin includes predefined settings for 31 major AI crawlers:
 
 * OpenAI GPTBot, OAI-SearchBot, and ChatGPT-User
-* Anthropic ClaudeBot, Claude-Web, and anthropic-ai
+* Anthropic ClaudeBot, Claude-SearchBot, Claude-User, Claude-Web, and anthropic-ai
 * Perplexity Bot and Perplexity-User
 * Google Extended (Gemini) and GoogleOther
 * Amazon Bot
@@ -66,6 +71,7 @@ The plugin includes predefined settings for 28 major AI crawlers:
 * DeepSeek AI
 * xAI Grok
 * Huawei Pangu
+* Cloudflare AI Search
 * Common Crawl, Cohere AI, Diffbot, You.com Bot, and more
 
 **Important Notice**
@@ -148,6 +154,29 @@ Yes. Use the `ayudawp_acs_predefined_bots` filter to add or remove bots without 
 
 The array key is the User-Agent string used in robots.txt and the value is the label displayed in the settings page.
 
+= What is the shared AI training group? =
+
+A robots.txt group with the user agent `__usage_ai-training`. A Disallow there says you do not want your content used to train AI models.
+
+* Google and Microsoft have announced they will honor it. It comes from an IETF draft.
+* Turn it on under "Shared AI training preference". It is only written while AI Train is No.
+* Google treats it as a block on Google-Extended, which also covers grounding in Gemini Apps and Vertex AI. The settings page explains how to keep that use.
+
+= What are the Bing AI preferences? =
+
+Two page-level preferences Microsoft reads from a Bingbot meta tag or an `X-Robots-Tag` header:
+
+* `ai-training:disallow`, sent when AI Train is No.
+* `ai-grounding:disallow`, sent when AI Input is No. Grounding means using a page to inform AI answers, such as Copilot.
+
+Bing does not accept grounding in robots.txt, so this is how your AI Input preference reaches it. Turn it on under "Bing AI preferences".
+
+= I turned on Search for Agents in Cloudflare and nothing gets indexed =
+
+Cloudflare documents that its crawler, Cloudflare-AI-Search, respects Content Signals and does not crawl when search or ai-input is No.
+
+If your global AI Input is No and you want your site in that index, set Search and AI Input to Yes for Cloudflare AI Search in the individual bot settings, and save.
+
 = Do I need to manually edit my robots.txt file? =
 
 No! The plugin handles everything automatically. Just configure your preferences in the settings page and save.
@@ -162,43 +191,24 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Changelog ==
 
-= 1.3.4 =
-Fixes robots.txt groups that could undo a block written by VigIA, Visibility or another plugin for the same crawler, and blocks training for Google-Extended and Applebot-Extended when set to No. Crawlers blocked by Visibility are now left to it.
+= 1.4.0 =
+Adds two optional training preferences: the shared AI training group in robots.txt, which Google and Microsoft have announced they will honor, and Bing page-level AI preferences. Both are off by default. Also adds Cloudflare AI Search and two Claude crawlers, and is tested with WordPress 7.2.
 
-* Improved: When Visibility is active and blocks AI crawlers in robots.txt, it now takes over those crawlers: AI Content Signals writes no group of its own for any crawler Visibility blocks or names in its own robots.txt lines, and shows them dimmed on the settings page with a notice. Your global signals and every other crawler are still written from here. When Visibility is active with that block turned off, or is not installed, the page recommends it. The ayudawp_acs_defer_to_visibility filter keeps the old behaviour.
-* Improved: When the physical robots.txt mode of Visibility is on, Visibility decides whether the file exists: AI Content Signals no longer creates it, dims that option, and keeps its own block inside the file up to date.
-* Fix: Every group the plugin writes to robots.txt now ends with an empty Disallow line instead of Allow: /. robots.txt parsers merge the groups written for the same crawler and let Allow win a tie, so that Allow: / undid the Disallow: / that VigIA, Visibility or any other rule wrote to block a crawler, and a Disallow: / written for all crawlers. The plugin declares how your content may be used and no longer opens access to anything.
-* Fix: Google-Extended and Applebot-Extended only control whether your content may be used for AI training. When you give them settings of their own and AI training ends up as No for them, their own setting or the global one, their group now gets Disallow: /. Until now it got Allow: /, which those crawlers read as permission to train.
-* Fix: The Content Signals block inside a physical robots.txt is now brought up to date when it no longer matches what the plugin generates, for instance after an update like this one, when Visibility starts or stops handling a crawler, or when the block was copied into a file created by another plugin. Until now it only changed when the plugin settings were saved. Only an existing block is refreshed, with the same permissions as saving. On a network the shared file is still only rewritten when a network administrator saves the settings, and the settings page now says when its block is out of date.
-* Fix: Removed a check on the search engine visibility setting that never worked with the value WordPress passes, so the Content Signals block was always in the virtual robots.txt anyway. It is now also included when another plugin builds robots.txt passing the raw setting, as Visibility does when it creates a physical file.
-
-= 1.3.3 =
-* Improved: The admin JavaScript that builds a custom bot row now escapes every value it writes into the markup, with a dedicated helper for each context: escAttr() for attributes, which encodes quotes, and escHtml() for text. The values come from the plugin own translatable strings, so nothing was exploitable, but a translation containing a double quote would have broken out of the placeholder attribute.
-* Fix: On a multisite network, the administrator of any subsite could create or rewrite the physical robots.txt at the root of the install, the single file every site on the network is served from, just by saving the plugin settings. The plugin settings are stored per site, but the file is shared, so a subsite could set the AI policy and the Sitemap line for the whole network, including sites where the plugin was not even active. Writing that file now requires network administrator rights, and the settings page says so instead of failing silently. Each subsite keeps full control of its own virtual robots.txt, and single sites behave exactly as before.
-* Fix: Notices raised on the settings page are now displayed. Import and restore errors were registered but never printed, so an invalid import file failed with nothing on screen.
-
-= 1.3.2 =
-* Improved: Compatible with WordPress 7.1.
-* Improved: Signal values are now validated against the Content Signals vocabulary (yes, no, or not specified) both when settings are saved and when they are written out, so only valid values can reach robots.txt, the HTTP header, the meta tag or the TDMRep manifest.
-
-= 1.3.1 =
-* Fix: Removing or regenerating the Content Signals block no longer joins the line before the block with the line after it. When the block sat between blocks written by other plugins, that join could turn a neighbouring comment into part of a directive, so a stray "Disallow: /" ended up applying to the whole site.
-* Fix: robots.txt is now always left with a single newline at the end, so the next plugin that appends to it starts on its own line.
-* Fix: Uninstalling the plugin no longer leaves an empty robots.txt behind when the file held nothing but the Content Signals block. A web server serves a physical robots.txt even when it is empty, which shadowed the virtual one WordPress generates, so the site quietly lost its core directives and its Sitemap line. The file is now deleted instead.
-
-= 1.3.0 =
-* New: Output surfaces beyond robots.txt. Optionally emit a robots meta tag with noai, noimageai in the page head when AI training is blocked.
-* New: Optionally send an X-Robots-Tag: noai, noimageai HTTP response header on the front-end.
-* New: Optionally serve a W3C TDMRep manifest at /.well-known/tdmrep.json to reserve text and data mining rights.
-* Improved: Added a settings-page notice explaining how AI Content Signals and VigIA complement each other.
-* Improved: Refreshed the recommended plugins shown in the promotional banner.
+* New: Optional shared AI training group in robots.txt (User-Agent: __usage_ai-training with Disallow: /), written while AI Train is No. Google and Microsoft have announced they will honor it as your AI training preference. Off by default, so robots.txt does not change on update. Google applies it as a block on Google-Extended, which also covers grounding in Gemini Apps and Vertex AI, and the settings page explains how to keep that use. When Visibility already writes this group in its own robots.txt rules, it is left to Visibility.
+* New: Optional Bing page-level AI preferences: a Bingbot meta tag and an X-Robots-Tag header with ai-training:disallow when AI Train is No, and ai-grounding:disallow when AI Input is No. This is how your AI Input preference reaches Bing, which does not accept grounding in robots.txt. Off by default, with a setting of its own.
+* Improved: New predefined crawlers: Cloudflare-AI-Search, Claude-SearchBot and Claude-User. Nothing is written for them until you give them settings of their own.
+* Improved: The settings import now checks that the file it reads is the one just uploaded.
+* Improved: Compatible with WordPress 7.2.
+* Fix: A crawler named in the robots.txt lines of Visibility with a comment after it, such as User-agent: GPTBot # note, is now recognized and left to Visibility. The comment was read as part of the name, so that crawler got a second group from this plugin.
+* Fix: The TDMRep manifest is now served on sites installed in a directory whose name has non-ASCII characters. The requested path lost its encoded characters when it was read, so it never matched.
+* Fix: If the pattern engine fails on a very large robots.txt, the file is now left untouched. Until now saving rewrote it with only the Content Signals block, and uninstalling could delete it.
 
 For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/ai-content-signals/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.3.4 =
-Fixes robots.txt groups that could undo a block written by VigIA, Visibility or another plugin for the same crawler, and blocks training for Google-Extended and Applebot-Extended when set to No. Crawlers blocked by Visibility are now left to it.
+= 1.4.0 =
+Adds two optional training preferences: the shared AI training group in robots.txt, which Google and Microsoft have announced they will honor, and Bing page-level AI preferences. Both are off by default. Also adds Cloudflare AI Search and two Claude crawlers, and is tested with WordPress 7.2.
 
 == Support ==
 

@@ -20,20 +20,62 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * The decoded path of a URL or a request URI, without query string or fragment.
+ *
+ * Cut by hand and not with wp_parse_url(): parse_url() turns bytes of raw UTF-8
+ * into underscores (same recipe as native-aeo-pack's canonical_path()). Both
+ * sides of a comparison go through here, so a path sent percent-encoded matches
+ * one stored as raw UTF-8 in the home URL, and the other way round.
+ *
+ * @since 1.4.0
+ *
+ * @param string $url Full URL or request URI.
+ * @return string Decoded path without a trailing slash.
+ */
+function ayudawp_acs_url_path( $url ) {
+	$url = (string) $url;
+
+	if ( false !== strpos( $url, '://' ) ) {
+		$url = (string) preg_replace( '~^[a-z][a-z0-9+.\-]*://[^/?#]*~i', '', $url );
+	}
+
+	$url = substr( $url, 0, strcspn( $url, '?#' ) );
+
+	return untrailingslashit( rawurldecode( $url ) );
+}
+
+/**
+ * Whether a request URI asks for this site's TDMRep manifest.
+ *
+ * Matched against the home-relative path so it also works on subdirectory installs.
+ *
+ * @since 1.4.0
+ *
+ * @param string $request_uri Request URI as sent by the client.
+ * @return bool
+ */
+function ayudawp_acs_tdmrep_is_request( $request_uri ) {
+	$request_path = ayudawp_acs_url_path( $request_uri );
+
+	if ( false === strpos( $request_path, '/.well-known/tdmrep.json' ) ) {
+		return false;
+	}
+
+	return ayudawp_acs_url_path( home_url( '/.well-known/tdmrep.json' ) ) === $request_path;
+}
+
+/**
  * Serve the TDMRep manifest when its well-known path is requested.
  */
 function ayudawp_acs_tdmrep_maybe_serve() {
-	$request_uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-	$request_path = wp_parse_url( $request_uri, PHP_URL_PATH );
+	// Read with wp_strip_all_tags() and not sanitize_text_field(), which deletes
+	// every %XX octet: on an install under a directory with non-ASCII characters
+	// the path the browser sends would never match.
+	$request_uri = ( isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) )
+		? wp_strip_all_tags( wp_unslash( $_SERVER['REQUEST_URI'] ) )
+		: '';
 
-	if ( ! $request_path || false === strpos( $request_path, '/.well-known/tdmrep.json' ) ) {
-		return;
-	}
-
-	// Match against the home-relative path so it also works on subdirectory installs.
-	$target_path = wp_parse_url( home_url( '/.well-known/tdmrep.json' ), PHP_URL_PATH );
-
-	if ( untrailingslashit( $request_path ) !== untrailingslashit( (string) $target_path ) ) {
+	if ( ! ayudawp_acs_tdmrep_is_request( $request_uri ) ) {
 		return;
 	}
 

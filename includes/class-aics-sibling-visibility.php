@@ -266,9 +266,12 @@ class AICS_Sibling_Visibility {
 			}
 		}
 
+		// A "#" starts a comment anywhere on a robots.txt line (RFC 9309, 2.2), so
+		// "User-agent: GPTBot # note" names GPTBot. Until 1.3.4 the comment was read
+		// as part of the token and that crawler was not ceded.
 		$custom = (string) self::setting( 'noindex', 'robots_custom', '' );
 		foreach ( preg_split( '/\r\n|\r|\n/', $custom ) as $line ) {
-			if ( preg_match( '/^\s*User-agent\s*:\s*(.+?)\s*$/i', (string) $line, $matches ) && '*' !== $matches[1] ) {
+			if ( preg_match( '/^\s*User-agent\s*:\s*([^#]*?)\s*(?:#.*)?$/i', (string) $line, $matches ) && '' !== $matches[1] && '*' !== $matches[1] ) {
 				$agents[] = $matches[1];
 			}
 		}

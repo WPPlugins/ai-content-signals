@@ -99,12 +99,15 @@ function ayudawp_acs_handle_import() {
 		return;
 	}
 
-	// Read file contents.
-	$tmp_name = isset( $_FILES['ayudawp_acs_import_file']['tmp_name'] )
-		? sanitize_text_field( $_FILES['ayudawp_acs_import_file']['tmp_name'] )
+	// Read file contents. $_FILES carries no added slashes (wp_magic_quotes() only
+	// touches $_GET, $_POST, $_COOKIE and $_SERVER), so no wp_unslash() here: on a
+	// Windows server it would strip the backslashes of the temporary path. And the
+	// path has to be the one PHP gave this upload, checked with is_uploaded_file().
+	$tmp_name = ( isset( $_FILES['ayudawp_acs_import_file']['tmp_name'] ) && is_string( $_FILES['ayudawp_acs_import_file']['tmp_name'] ) )
+		? wp_strip_all_tags( $_FILES['ayudawp_acs_import_file']['tmp_name'] )
 		: '';
 
-	if ( empty( $tmp_name ) ) {
+	if ( '' === $tmp_name || ! is_uploaded_file( $tmp_name ) ) {
 		add_settings_error(
 			'ayudawp_acs',
 			'import_error',
@@ -206,6 +209,8 @@ function ayudawp_acs_handle_restore_defaults() {
 		'emit_meta_tags'         => 'no',
 		'emit_http_headers'      => 'no',
 		'emit_tdmrep'            => 'no',
+		'emit_training_token'    => 'no',
+		'emit_bing_preferences'  => 'no',
 		'bot_settings'           => array(),
 		'custom_bots'            => array(),
 	);

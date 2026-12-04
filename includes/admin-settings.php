@@ -64,6 +64,8 @@ function ayudawp_acs_sanitize_settings( $input ) {
 		'emit_meta_tags'         => ( isset( $input['emit_meta_tags'] ) && 'yes' === $input['emit_meta_tags'] ) ? 'yes' : 'no',
 		'emit_http_headers'      => ( isset( $input['emit_http_headers'] ) && 'yes' === $input['emit_http_headers'] ) ? 'yes' : 'no',
 		'emit_tdmrep'            => ( isset( $input['emit_tdmrep'] ) && 'yes' === $input['emit_tdmrep'] ) ? 'yes' : 'no',
+		'emit_training_token'    => ( isset( $input['emit_training_token'] ) && 'yes' === $input['emit_training_token'] ) ? 'yes' : 'no',
+		'emit_bing_preferences'  => ( isset( $input['emit_bing_preferences'] ) && 'yes' === $input['emit_bing_preferences'] ) ? 'yes' : 'no',
 		'bot_settings'           => array(),
 		'custom_bots'            => array(),
 	);
@@ -182,6 +184,8 @@ function ayudawp_acs_get_predefined_bots() {
 		'OAI-SearchBot'    => 'OpenAI Search Bot',
 		'ChatGPT-User'     => 'ChatGPT User Agent',
 		'ClaudeBot'        => 'Anthropic ClaudeBot',
+		'Claude-SearchBot' => 'Anthropic Claude Search Bot',
+		'Claude-User'      => 'Claude User Agent',
 		'Claude-Web'       => 'Claude Web Crawler',
 		'anthropic-ai'     => 'Anthropic AI',
 		'PerplexityBot'    => 'Perplexity Bot',
@@ -206,6 +210,7 @@ function ayudawp_acs_get_predefined_bots() {
 		'DeepSeekBot'      => 'DeepSeek AI',
 		'GrokBot'          => 'xAI Grok',
 		'PanguBot'         => 'Huawei Pangu',
+		'Cloudflare-AI-Search' => 'Cloudflare AI Search',
 	);
 
 	/**
@@ -560,6 +565,46 @@ function ayudawp_acs_settings_page() {
 					</td>
 				</tr>
 				<tr>
+					<th scope="row"><?php esc_html_e( 'Shared AI training preference', 'ai-content-signals' ); ?></th>
+					<td>
+						<?php
+						$training_label = sprintf(
+							/* translators: %s: robots.txt user agent of the shared AI training preference. */
+							__( 'Also write "AI Train: No" as the shared AI training group (User-Agent: %s) in robots.txt', 'ai-content-signals' ),
+							ayudawp_acs_training_token()
+						);
+						?>
+						<?php if ( AICS_Sibling_Visibility::is_agent_ceded( ayudawp_acs_training_token() ) ) : ?>
+							<?php // Visibility already writes a group for the token: it wins. The stored value travels in a hidden copy, see ayudawp_acs_hidden_copy(). ?>
+						<div class="ayudawp-acs-ceded">
+							<label>
+								<input type="checkbox" value="yes" <?php checked( $settings['emit_training_token'] ?? 'no', 'yes' ); ?> disabled>
+								<?php echo esc_html( $training_label ); ?>
+							</label>
+							<?php ayudawp_acs_hidden_copy( 'ayudawp_acs_settings[emit_training_token]', ( ( $settings['emit_training_token'] ?? 'no' ) === 'yes' ) ? 'yes' : 'no' ); ?>
+						</div>
+						<p class="description">
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: %s: Visibility plugin name. */
+									__( '%s already writes this group in its own robots.txt rules, so it wins and AI Content Signals does not add a second one.', 'ai-content-signals' ),
+									AICS_Sibling_Visibility::name()
+								)
+							);
+							?>
+						</p>
+						<?php else : ?>
+						<label>
+							<input type="checkbox" name="ayudawp_acs_settings[emit_training_token]" value="yes" <?php checked( $settings['emit_training_token'] ?? 'no', 'yes' ); ?>>
+							<?php echo esc_html( $training_label ); ?>
+						</label>
+						<?php endif; ?>
+						<p class="description"><?php esc_html_e( 'A robots.txt group that Google and Microsoft have announced they will honor as your AI training preference, and that other AI companies are adopting. It is only written while AI Train is set to No.', 'ai-content-signals' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Google will apply it as a block on Google-Extended unless Google-Extended has its own setting below. Google-Extended also decides whether Gemini Apps and Vertex AI may ground their answers in your content, so that use is blocked too, even if AI Input is Yes. To keep it, set AI Train to Yes for Google-Extended below, which also lets Google train on your content.', 'ai-content-signals' ); ?></p>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><?php esc_html_e( 'Legal text', 'ai-content-signals' ); ?></th>
 					<td>
 						<label>
@@ -626,7 +671,7 @@ function ayudawp_acs_settings_page() {
 
 			<!-- Output surfaces -->
 			<h2><?php esc_html_e( 'Output surfaces', 'ai-content-signals' ); ?></h2>
-			<p class="description"><?php esc_html_e( 'Besides robots.txt, you can express the same AI usage preferences on other surfaces. These emit opt-out directives (noai, noimageai) derived from your global AI Train setting, and are disabled by default.', 'ai-content-signals' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Besides robots.txt, you can express the same AI usage preferences on other surfaces. They only emit opt-out directives derived from your global settings, and are disabled by default.', 'ai-content-signals' ); ?></p>
 
 			<table class="form-table">
 				<tr>
@@ -647,6 +692,16 @@ function ayudawp_acs_settings_page() {
 							<?php esc_html_e( 'Send an X-Robots-Tag: noai, noimageai response header on the front-end', 'ai-content-signals' ); ?>
 						</label>
 						<p class="description"><?php esc_html_e( 'Sent only when AI training is blocked, alongside any existing X-Robots-Tag header from other plugins.', 'ai-content-signals' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Bing AI preferences', 'ai-content-signals' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="ayudawp_acs_settings[emit_bing_preferences]" value="yes" <?php checked( $settings['emit_bing_preferences'] ?? 'no', 'yes' ); ?>>
+							<?php esc_html_e( 'Add Bing page-level AI preferences as a Bingbot meta tag and an X-Robots-Tag header', 'ai-content-signals' ); ?>
+						</label>
+						<p class="description"><?php esc_html_e( 'ai-training:disallow when AI Train is No, and ai-grounding:disallow when AI Input is No. Grounding means using a page to inform AI answers, such as Copilot, and Bing only accepts it per page, not in robots.txt. These preferences apply to Microsoft only.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 				<tr>

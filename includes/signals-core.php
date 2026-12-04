@@ -93,3 +93,35 @@ function ayudawp_acs_signals_to_directives( $signals ) {
 
 	return $directives;
 }
+
+/**
+ * Translate resolved signals into Bing's page-level AI preferences.
+ *
+ * Microsoft documents two of them, for Bingbot only, in a meta tag named
+ * "Bingbot" or an X-Robots-Tag header prefixed with "Bingbot:"
+ * (bing.com/webmasters/help/new-ai-preferences-2t1cc16d, read on 4 Dec 2026):
+ * ai-training, which ai-train=no maps to, and ai-grounding, the input of
+ * content into AI answers, which is what ai-input means in Content Signals.
+ * Both default to allow, so only the opt-outs are returned. Grounding has no
+ * robots.txt form for Bing, which makes this the only place ai-input=no reaches
+ * it. Bing's intermediate "disallowextended" grounding value has no equivalent
+ * here and is never emitted.
+ *
+ * @since 1.4.0
+ *
+ * @param array $signals Resolved signals from ayudawp_acs_get_effective_signals().
+ * @return array<int,string> Directives, e.g. array( 'ai-training:disallow' ).
+ */
+function ayudawp_acs_signals_to_bing_directives( $signals ) {
+	$directives = array();
+
+	if ( isset( $signals['ai_train'] ) && 'no' === $signals['ai_train'] ) {
+		$directives[] = 'ai-training:disallow';
+	}
+
+	if ( isset( $signals['ai_input'] ) && 'no' === $signals['ai_input'] ) {
+		$directives[] = 'ai-grounding:disallow';
+	}
+
+	return $directives;
+}

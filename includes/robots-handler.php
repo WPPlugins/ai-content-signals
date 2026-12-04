@@ -177,6 +177,51 @@ function ayudawp_acs_group_rule( $agent, $ai_train ) {
 }
 
 /**
+ * The robots.txt user agent of the shared AI training preference.
+ *
+ * From draft-kelley-aipref-training-preference-signal, which takes the meaning of
+ * "AI Training" from the IETF AIPREF vocabulary. Google and Microsoft announced
+ * on 30 October 2026 that they will honor it.
+ *
+ * @since 1.4.0
+ *
+ * @return string
+ */
+function ayudawp_acs_training_token() {
+	return '__usage_ai-training';
+}
+
+/**
+ * The robots.txt group of the shared AI training preference, or nothing.
+ *
+ * Written only when the site owner turned it on and the global AI Train signal is
+ * "no". The preference never comes from the User-Agent: * group, so it needs a
+ * group of its own. A Disallow there is a preference against training on that
+ * path; with no group there is no preference at all, and allowing is what
+ * Google and Bing already assume, so "yes" and "not specified" write nothing.
+ *
+ * When Visibility already writes a group for the token in its robots.txt rules,
+ * it wins and this one is not added: both would be merged by the parser.
+ *
+ * @since 1.4.0
+ *
+ * @param array  $settings Plugin settings.
+ * @param string $ai_train Effective global AI training preference: 'yes', 'no' or ''.
+ * @return string The group with its trailing blank line, or ''.
+ */
+function ayudawp_acs_training_token_group( $settings, $ai_train ) {
+	if ( 'yes' !== ( $settings['emit_training_token'] ?? 'no' ) || 'no' !== $ai_train ) {
+		return '';
+	}
+
+	if ( AICS_Sibling_Visibility::is_agent_ceded( ayudawp_acs_training_token() ) ) {
+		return '';
+	}
+
+	return 'User-Agent: ' . ayudawp_acs_training_token() . "\nDisallow: /\n\n";
+}
+
+/**
  * Generate Content Signals text
  *
  * @return string Generated Content Signals block for robots.txt.
@@ -209,6 +254,9 @@ function ayudawp_acs_generate_content_signals() {
 		$output .= 'Content-Signal: ' . implode( ', ', $signals ) . "\n";
 		$output .= ayudawp_acs_group_rule( '*', '' ) . "\n";
 	}
+
+	// Shared AI training preference, opt-in.
+	$output .= ayudawp_acs_training_token_group( $settings, $effective['ai_train'] );
 
 	// Bot-specific settings.
 	$bot_settings = $settings['bot_settings'] ?? array();
@@ -436,6 +484,12 @@ function ayudawp_acs_update_physical_robots( $settings = null ) {
 	$pattern         = '/\n*# BEGIN AI Content Signals\n.*?# END AI Content Signals\n*/s';
 	$current_content = preg_replace( $pattern, "\n\n", $current_content );
 
+	// preg_replace() returns null when PCRE fails (backtrack limit on a very large
+	// file). Cast to a string, that would write a file holding only our block.
+	if ( null === $current_content ) {
+		return false;
+	}
+
 	// Trim any extra newlines. The leading ones only appear when the removed
 	// block was at the very top of the file.
 	$current_content = rtrim( ltrim( $current_content, "\n" ) );
@@ -661,6 +715,11 @@ function ayudawp_acs_remove_from_physical_robots() {
 	// the block to the line after it.
 	$pattern     = '/\n*# BEGIN AI Content Signals\n.*?# END AI Content Signals\n*/s';
 	$new_content = preg_replace( $pattern, "\n\n", $current_content );
+
+	// Null means PCRE failed, and an empty string below would delete the file.
+	if ( null === $new_content ) {
+		return false;
+	}
 
 	// Trim any extra newlines.
 	$new_content = rtrim( ltrim( $new_content, "\n" ) );

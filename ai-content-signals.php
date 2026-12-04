@@ -3,7 +3,7 @@
  * Plugin Name: AI Content Signals
  * Plugin URI: https://servicios.ayudawp.com
  * Description: Control how AI uses your content (search, AI answers, training) via robots.txt Content Signals, HTTP headers, meta tags and a W3C TDMRep file. Includes EU Directive 2019/790 rights reservation.
- * Version: 1.3.4
+ * Version: 1.4.0
  * Author: Fernando Tellado
  * Author URI: https://ayudawp.com
  * Text Domain: ai-content-signals
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants.
-define( 'AYUDAWP_ACS_VERSION', '1.3.4' );
+define( 'AYUDAWP_ACS_VERSION', '1.4.0' );
 define( 'AYUDAWP_ACS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AYUDAWP_ACS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'AYUDAWP_ACS_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
@@ -51,6 +51,8 @@ function ayudawp_acs_activate() {
 			'emit_meta_tags'         => 'no',
 			'emit_http_headers'      => 'no',
 			'emit_tdmrep'            => 'no',
+			'emit_training_token'    => 'no',
+			'emit_bing_preferences'  => 'no',
 			'custom_bots'            => array(),
 			'bot_settings'           => array(),
 		);

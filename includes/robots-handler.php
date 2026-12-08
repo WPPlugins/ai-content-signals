@@ -39,7 +39,21 @@ function ayudawp_acs_modify_robots( $output, $public ) { // phpcs:ignore Generic
 
 	return $output;
 }
-add_filter( 'robots_txt', 'ayudawp_acs_modify_robots', 999, 2 );
+
+/*
+ * Priority of the robots.txt filter: after All in One SEO, which hooks at 10000
+ * (app/Common/Tools/RobotsTxt.php:38 in 5.0.6.2) and rebuilds the whole file
+ * from what it parses (extractRules(), :567-616). Its parser drops
+ * Content-Signal and an empty Disallow:, so our group for all crawlers was left
+ * with no rule and became a sibling of the next User-agent, whose rules
+ * replace its own (:604-606). With the training token or a crawler blocked for
+ * training after it, the file came out as User-agent: * / Disallow: /, the
+ * whole site blocked and the core rules gone (1.4.0 and earlier, measured on
+ * 8 Dec 2026). Visibility composes at 10001 for the same reason
+ * (Native_AEO_Pack_Robots_Txt::FILTER_PRIORITY), and ours goes right after it,
+ * so this filter still runs after Visibility's, as it did at 999.
+ */
+add_filter( 'robots_txt', 'ayudawp_acs_modify_robots', 10002, 2 );
 
 /**
  * Initialize WP_Filesystem
@@ -201,7 +215,8 @@ function ayudawp_acs_training_token() {
  * Google and Bing already assume, so "yes" and "not specified" write nothing.
  *
  * When Visibility already writes a group for the token in its robots.txt rules,
- * it wins and this one is not added: both would be merged by the parser.
+ * or takes care of the preference (3.5.0 and later), it wins and this one is not
+ * added: both would be merged by the parser.
  *
  * @since 1.4.0
  *
@@ -214,7 +229,9 @@ function ayudawp_acs_training_token_group( $settings, $ai_train ) {
 		return '';
 	}
 
-	if ( AICS_Sibling_Visibility::is_agent_ceded( ayudawp_acs_training_token() ) ) {
+	// Visibility writes the group itself from 3.5.0 when its switch is on, and
+	// says nothing with AI training "yes": either way this one is not added.
+	if ( AICS_Sibling_Visibility::is_agent_ceded( ayudawp_acs_training_token() ) || ayudawp_acs_piece_is_ceded( 'training_token' ) ) {
 		return '';
 	}
 
@@ -224,35 +241,44 @@ function ayudawp_acs_training_token_group( $settings, $ai_train ) {
 /**
  * Generate Content Signals text
  *
- * @return string Generated Content Signals block for robots.txt.
+ * Since 1.5.0, while Visibility declares the signals (3.5.0 and later), it
+ * writes the rights reservation and the User-Agent: * group itself, so they are
+ * left out here; what stays are the groups of single crawlers, with the values
+ * in effect wherever a crawler has none of its own (Visibility's where it
+ * declares one, see ayudawp_acs_get_effective_signals()). With nothing left to
+ * write the block is not written at all.
+ *
+ * @return string Generated Content Signals block for robots.txt, or '' when it has nothing to say.
  */
 function ayudawp_acs_generate_content_signals() {
 	$settings = get_option( 'ayudawp_acs_settings', array() );
-	$output   = "\n# BEGIN AI Content Signals\n";
-	$output  .= '# Generated on ' . gmdate( 'Y-m-d H:i:s' ) . " UTC\n\n";
-
-	// Add legal text if enabled.
-	if ( ( $settings['include_legal_text'] ?? 'yes' ) === 'yes' ) {
-		$output .= ayudawp_acs_get_legal_text();
-	}
+	$output   = '';
 
 	// Global settings (resolved through the shared resolver so every surface agrees).
 	$effective = ayudawp_acs_get_effective_signals();
-	$signals   = array();
-	if ( ! empty( $effective['search'] ) ) {
-		$signals[] = 'search=' . $effective['search'];
-	}
-	if ( ! empty( $effective['ai_input'] ) ) {
-		$signals[] = 'ai-input=' . $effective['ai_input'];
-	}
-	if ( ! empty( $effective['ai_train'] ) ) {
-		$signals[] = 'ai-train=' . $effective['ai_train'];
-	}
 
-	if ( ! empty( $signals ) ) {
-		$output .= "User-Agent: *\n";
-		$output .= 'Content-Signal: ' . implode( ', ', $signals ) . "\n";
-		$output .= ayudawp_acs_group_rule( '*', '' ) . "\n";
+	if ( ! ayudawp_acs_piece_is_ceded( 'content_signals' ) ) {
+		// Add legal text if enabled.
+		if ( ( $settings['include_legal_text'] ?? 'yes' ) === 'yes' ) {
+			$output .= ayudawp_acs_get_legal_text();
+		}
+
+		$signals = array();
+		if ( ! empty( $effective['search'] ) ) {
+			$signals[] = 'search=' . $effective['search'];
+		}
+		if ( ! empty( $effective['ai_input'] ) ) {
+			$signals[] = 'ai-input=' . $effective['ai_input'];
+		}
+		if ( ! empty( $effective['ai_train'] ) ) {
+			$signals[] = 'ai-train=' . $effective['ai_train'];
+		}
+
+		if ( ! empty( $signals ) ) {
+			$output .= "User-Agent: *\n";
+			$output .= 'Content-Signal: ' . implode( ', ', $signals ) . "\n";
+			$output .= ayudawp_acs_group_rule( '*', '' ) . "\n";
+		}
 	}
 
 	// Shared AI training preference, opt-in.
@@ -337,7 +363,11 @@ function ayudawp_acs_generate_content_signals() {
 		}
 	}
 
-	return $output . "# END AI Content Signals\n";
+	if ( '' === $output ) {
+		return '';
+	}
+
+	return "\n# BEGIN AI Content Signals\n# Generated on " . gmdate( 'Y-m-d H:i:s' ) . " UTC\n\n" . $output . "# END AI Content Signals\n";
 }
 
 /**
@@ -448,11 +478,16 @@ function ayudawp_acs_update_physical_robots( $settings = null ) {
 		$settings = get_option( 'ayudawp_acs_settings', array() );
 	}
 
+	// Generate new Content Signals. Empty when Visibility writes everything this
+	// plugin would (1.5.0): then the block is taken out and none is put back.
+	$content_signals = ayudawp_acs_generate_content_signals();
+
 	// Create physical robots.txt if option is enabled and file doesn't exist.
 	// While Visibility's physical mode is on, whether the file exists is its
 	// decision, not ours (AICS_Sibling_Visibility): we only keep our block in it.
+	// Never created to hold an empty block: the file is there for the block.
 	if ( ! $wp_filesystem->exists( $robots_file ) ) {
-		if ( ( $settings['create_physical_robots'] ?? 'no' ) === 'yes' && ! AICS_Sibling_Visibility::should_defer( 'physical_robots' ) ) {
+		if ( '' !== $content_signals && ( $settings['create_physical_robots'] ?? 'no' ) === 'yes' && ! AICS_Sibling_Visibility::should_defer( 'physical_robots' ) ) {
 			ayudawp_acs_create_physical_robots();
 		} else {
 			return false;
@@ -482,7 +517,8 @@ function ayudawp_acs_update_physical_robots( $settings = null ) {
 	// The blank line keeps the spacing the block had, and cannot pile up: the
 	// leading \n* eats every previous blank line before putting this one back.
 	$pattern         = '/\n*# BEGIN AI Content Signals\n.*?# END AI Content Signals\n*/s';
-	$current_content = preg_replace( $pattern, "\n\n", $current_content );
+	$removed         = 0;
+	$current_content = preg_replace( $pattern, "\n\n", $current_content, -1, $removed );
 
 	// preg_replace() returns null when PCRE fails (backtrack limit on a very large
 	// file). Cast to a string, that would write a file holding only our block.
@@ -490,12 +526,26 @@ function ayudawp_acs_update_physical_robots( $settings = null ) {
 		return false;
 	}
 
+	// Nothing to add and nothing of ours in the file: it is someone else's, and
+	// it is left exactly as it is (not rewritten, and not deleted when empty).
+	if ( '' === $content_signals && 0 === $removed ) {
+		return true;
+	}
+
 	// Trim any extra newlines. The leading ones only appear when the removed
 	// block was at the very top of the file.
 	$current_content = rtrim( ltrim( $current_content, "\n" ) );
 
-	// Generate new Content Signals.
-	$content_signals = ayudawp_acs_generate_content_signals();
+	if ( '' === $content_signals ) {
+		// Our block was all the file had: delete it rather than leave an empty
+		// robots.txt that would shadow the virtual one, as the uninstaller does
+		// (ayudawp_acs_remove_from_physical_robots()).
+		if ( '' === $current_content ) {
+			return (bool) $wp_filesystem->delete( $robots_file );
+		}
+
+		return $wp_filesystem->put_contents( $robots_file, $current_content . "\n", FS_CHMOD_FILE );
+	}
 
 	// Combine content, always leaving exactly one newline at the end so whatever
 	// writes to robots.txt after us starts on its own line.

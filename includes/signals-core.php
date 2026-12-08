@@ -40,6 +40,15 @@ function ayudawp_acs_sanitize_signal_value( $value ) {
  * 'post_id' is passed in the context. A per-entry value only overrides
  * when explicitly set ('yes' or 'no'); an empty value falls back to global.
  *
+ * Since 1.5.0, while Visibility declares the AI usage signals (3.5.0 or later,
+ * see AICS_Sibling_Visibility), each value it declares replaces the one stored
+ * here, which waits until it stops. A value Visibility leaves unset keeps the
+ * one stored here: Visibility only takes over the pieces that depend on a value
+ * it declares (Native_AEO_Pack_Ai_Signals::handles()), so the others are this
+ * plugin's to emit, with its own value. Whatever this plugin still emits (a
+ * crawler's own group, a piece Visibility leaves) therefore agrees with
+ * Visibility on every value both state, and each value has a single source.
+ *
  * @param array $context Optional. Accepts 'post_id' to apply a per-entry override.
  * @return array {
  *     @type string $search   'yes'|'no'|''.
@@ -55,6 +64,16 @@ function ayudawp_acs_get_effective_signals( $context = array() ) {
 		'ai_input' => ayudawp_acs_sanitize_signal_value( $settings['global_ai_input'] ?? '' ),
 		'ai_train' => ayudawp_acs_sanitize_signal_value( $settings['global_ai_train'] ?? '' ),
 	);
+
+	// Visibility's value wherever it declares one; ours where it leaves it unset.
+	$visibility = ayudawp_acs_signals_from_visibility();
+	if ( is_array( $visibility ) ) {
+		foreach ( array( 'search', 'ai_input', 'ai_train' ) as $key ) {
+			if ( '' !== ( $visibility[ $key ] ?? '' ) ) {
+				$signals[ $key ] = $visibility[ $key ];
+			}
+		}
+	}
 
 	// Per-entry override (written by the metabox module).
 	if ( ! empty( $context['post_id'] ) ) {
@@ -72,6 +91,37 @@ function ayudawp_acs_get_effective_signals( $context = array() ) {
 	}
 
 	return $signals;
+}
+
+/**
+ * The global signals as Visibility declares them, while it does.
+ *
+ * An empty value is one Visibility leaves unset: the value stored here applies
+ * to it (ayudawp_acs_get_effective_signals()).
+ *
+ * @since 1.5.0
+ *
+ * @return array{search:string,ai_input:string,ai_train:string}|null Null while
+ *         Visibility declares none, so this plugin's own global values apply.
+ */
+function ayudawp_acs_signals_from_visibility() {
+	if ( ! class_exists( 'AICS_Sibling_Visibility' ) || ! AICS_Sibling_Visibility::should_defer( 'content_signals' ) ) {
+		return null;
+	}
+
+	return AICS_Sibling_Visibility::signal_values();
+}
+
+/**
+ * Whether Visibility takes care of one AI usage signal piece right now.
+ *
+ * @since 1.5.0
+ *
+ * @param string $piece 'content_signals', 'training_token', 'tdmrep', 'noai' or 'bing'.
+ * @return bool
+ */
+function ayudawp_acs_piece_is_ceded( $piece ) {
+	return class_exists( 'AICS_Sibling_Visibility' ) && AICS_Sibling_Visibility::should_defer( $piece );
 }
 
 /**

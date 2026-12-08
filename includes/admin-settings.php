@@ -336,8 +336,10 @@ function ayudawp_acs_admin_notices() {
 		$settings = get_option( 'ayudawp_acs_settings', array() );
 		// While Visibility's physical mode is on, this plugin does not create the
 		// file (it is Visibility's decision), so promising it here would be false.
+		// Nor is it created to hold an empty block (1.5.0).
 		$create_enabled = ( $settings['create_physical_robots'] ?? 'no' ) === 'yes'
-			&& ! AICS_Sibling_Visibility::should_defer( 'physical_robots' );
+			&& ! AICS_Sibling_Visibility::should_defer( 'physical_robots' )
+			&& '' !== ayudawp_acs_generate_content_signals();
 
 		if ( $create_enabled && $wp_filesystem->is_writable( ABSPATH ) ) {
 			echo '<div class="notice notice-warning"><p>';
@@ -433,7 +435,13 @@ function ayudawp_acs_visibility_robots_notice() {
 					)
 				);
 				echo ' ';
-				esc_html_e( 'Your global signals (User-Agent: *) and the settings for every other crawler are still written from here.', 'ai-content-signals' );
+				// With the signals declared in Visibility (1.5.0) it writes the
+				// User-Agent: * group too, so only the other crawlers are left here.
+				if ( ayudawp_acs_piece_is_ceded( 'content_signals' ) ) {
+					esc_html_e( 'The settings for every other crawler are still written from here.', 'ai-content-signals' );
+				} else {
+					esc_html_e( 'Your global signals (User-Agent: *) and the settings for every other crawler are still written from here.', 'ai-content-signals' );
+				}
 				if ( '' !== $url ) {
 					echo ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Open the robots.txt settings of Visibility', 'ai-content-signals' ) . '</a>';
 				}
@@ -493,6 +501,115 @@ function ayudawp_acs_hidden_copy( $name, $value ) {
 }
 
 /**
+ * Print the "Handled by Visibility" badge under a setting it takes over.
+ *
+ * @since 1.5.0
+ */
+function ayudawp_acs_ceded_badge() {
+	?>
+	<p><span class="ayudawp-acs-ceded-badge"><?php echo esc_html( sprintf( /* translators: %s: Visibility plugin name. */ __( 'Handled by %s', 'ai-content-signals' ), AICS_Sibling_Visibility::name() ) ); ?></span></p>
+	<?php
+}
+
+/**
+ * Print a yes/no setting, dimmed while Visibility takes over what it controls.
+ *
+ * While it is dimmed the box cannot be changed and the stored value travels in
+ * a hidden copy (see ayudawp_acs_hidden_copy()), so it is still there when
+ * Visibility stops.
+ *
+ * @since 1.5.0
+ *
+ * @param array  $settings Stored settings.
+ * @param string $key      Setting key.
+ * @param string $label    Visible label.
+ * @param bool   $ceded    Whether Visibility takes care of it now.
+ * @param string $fallback Value shown when nothing is stored.
+ */
+function ayudawp_acs_checkbox_setting( $settings, $key, $label, $ceded, $fallback = 'no' ) {
+	$value = ( 'yes' === ( $settings[ $key ] ?? $fallback ) ) ? 'yes' : 'no';
+	$name  = 'ayudawp_acs_settings[' . $key . ']';
+
+	if ( ! $ceded ) {
+		?>
+		<label>
+			<input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="yes" <?php checked( $value, 'yes' ); ?>>
+			<?php echo esc_html( $label ); ?>
+		</label>
+		<?php
+		return;
+	}
+	?>
+	<div class="ayudawp-acs-ceded">
+		<label>
+			<input type="checkbox" value="yes" <?php checked( $value, 'yes' ); ?> disabled>
+			<?php echo esc_html( $label ); ?>
+		</label>
+		<?php ayudawp_acs_hidden_copy( $name, $value ); ?>
+	</div>
+	<?php
+}
+
+/**
+ * Notice under the global settings while Visibility declares the signals.
+ *
+ * From Visibility 3.5.0 each value it declares applies to the whole site and
+ * the one stored here waits, while a value it leaves unset keeps the one stored
+ * here, so the notice says which ones apply. With Visibility able to declare
+ * them but not doing it, one line says what would happen.
+ *
+ * @since 1.5.0
+ */
+function ayudawp_acs_visibility_signals_notice() {
+	$name = AICS_Sibling_Visibility::name();
+	$url  = AICS_Sibling_Visibility::settings_url();
+
+	if ( ayudawp_acs_piece_is_ceded( 'content_signals' ) ) {
+		$values = AICS_Sibling_Visibility::signal_values();
+		$parts  = array();
+		foreach ( array( 'search' => 'search', 'ai_input' => 'ai-input', 'ai_train' => 'ai-train' ) as $key => $signal ) {
+			if ( ! empty( $values[ $key ] ) ) {
+				$parts[] = $signal . '=' . $values[ $key ];
+			}
+		}
+		$text = ( 3 === count( $parts ) )
+			/* translators: 1: Visibility plugin name; 2: the signals it declares, e.g. "search=yes, ai-input=yes, ai-train=no". */
+			? __( '%1$s declares your AI usage signals (%2$s), so its values apply here too. Your own global values are kept for when it stops.', 'ai-content-signals' )
+			/* translators: 1: Visibility plugin name; 2: the signals it declares, e.g. "search=yes". */
+			: __( '%1$s declares some of your AI usage signals (%2$s), so those values apply here too. The others still use your settings below.', 'ai-content-signals' );
+		?>
+		<div class="notice notice-info inline ayudawp-acs-visibility-notice">
+			<p>
+				<?php
+				echo esc_html( sprintf( $text, $name, implode( ', ', $parts ) ) );
+				if ( '' !== $url ) {
+					echo ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Open the AI usage signals of Visibility', 'ai-content-signals' ) . '</a>';
+				}
+				?>
+			</p>
+		</div>
+		<?php
+		return;
+	}
+
+	if ( AICS_Sibling_Visibility::offers_signals() ) {
+		?>
+		<p class="description">
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: %s: Visibility plugin name. */
+					__( '%s can also declare these signals. If you set them there, its values apply here too.', 'ai-content-signals' ),
+					$name
+				)
+			);
+			?>
+		</p>
+		<?php
+	}
+}
+
+/**
  * Render settings page
  */
 function ayudawp_acs_settings_page() {
@@ -530,37 +647,57 @@ function ayudawp_acs_settings_page() {
 			<h2><?php esc_html_e( 'Global default settings', 'ai-content-signals' ); ?></h2>
 			<p class="description"><?php esc_html_e( 'Default permissions for all AI bots and crawlers (User-Agent: *). You can override these settings for specific bots below.', 'ai-content-signals' ); ?></p>
 
+			<?php
+			ayudawp_acs_visibility_signals_notice();
+
+			// While Visibility declares the signals, each value it declares applies,
+			// so its select is dimmed; one it leaves unset is still set here. A
+			// disabled select is not sent, and the sanitizer then keeps the stored
+			// value (ayudawp_acs_sanitize_settings()).
+			$signals_ceded = ayudawp_acs_piece_is_ceded( 'content_signals' );
+			$vis_values    = $signals_ceded ? (array) AICS_Sibling_Visibility::signal_values() : array();
+			$search_ceded  = '' !== ( $vis_values['search'] ?? '' );
+			$input_ceded   = '' !== ( $vis_values['ai_input'] ?? '' );
+			$train_ceded   = '' !== ( $vis_values['ai_train'] ?? '' );
+			?>
+
 			<table class="form-table">
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Search', 'ai-content-signals' ); ?></th>
 					<td>
-						<select name="ayudawp_acs_settings[global_search]">
+						<?php echo $search_ceded ? '<div class="ayudawp-acs-ceded">' : ''; ?>
+						<select name="ayudawp_acs_settings[global_search]" <?php disabled( $search_ceded ); ?>>
 							<option value="yes" <?php selected( $settings['global_search'] ?? 'yes', 'yes' ); ?>><?php esc_html_e( 'Yes - Allow search indexing', 'ai-content-signals' ); ?></option>
 							<option value="no" <?php selected( $settings['global_search'] ?? 'yes', 'no' ); ?>><?php esc_html_e( 'No - Block search indexing', 'ai-content-signals' ); ?></option>
 							<option value="" <?php selected( $settings['global_search'] ?? 'yes', '' ); ?>><?php esc_html_e( 'Not specified', 'ai-content-signals' ); ?></option>
 						</select>
+						<?php echo $search_ceded ? '</div>' : ''; ?>
 						<p class="description"><?php esc_html_e( 'Building search index and providing search results with links and short excerpts.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'AI Input', 'ai-content-signals' ); ?></th>
 					<td>
-						<select name="ayudawp_acs_settings[global_ai_input]">
+						<?php echo $input_ceded ? '<div class="ayudawp-acs-ceded">' : ''; ?>
+						<select name="ayudawp_acs_settings[global_ai_input]" <?php disabled( $input_ceded ); ?>>
 							<option value="yes" <?php selected( $settings['global_ai_input'] ?? 'yes', 'yes' ); ?>><?php esc_html_e( 'Yes - Allow AI input', 'ai-content-signals' ); ?></option>
 							<option value="no" <?php selected( $settings['global_ai_input'] ?? 'yes', 'no' ); ?>><?php esc_html_e( 'No - Block AI input', 'ai-content-signals' ); ?></option>
 							<option value="" <?php selected( $settings['global_ai_input'] ?? 'yes', '' ); ?>><?php esc_html_e( 'Not specified', 'ai-content-signals' ); ?></option>
 						</select>
+						<?php echo $input_ceded ? '</div>' : ''; ?>
 						<p class="description"><?php esc_html_e( 'Using content for real-time AI responses (RAG, grounding, AI Overviews).', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'AI Train', 'ai-content-signals' ); ?></th>
 					<td>
-						<select name="ayudawp_acs_settings[global_ai_train]">
+						<?php echo $train_ceded ? '<div class="ayudawp-acs-ceded">' : ''; ?>
+						<select name="ayudawp_acs_settings[global_ai_train]" <?php disabled( $train_ceded ); ?>>
 							<option value="yes" <?php selected( $settings['global_ai_train'] ?? 'yes', 'yes' ); ?>><?php esc_html_e( 'Yes - Allow AI training', 'ai-content-signals' ); ?></option>
 							<option value="no" <?php selected( $settings['global_ai_train'] ?? 'yes', 'no' ); ?>><?php esc_html_e( 'No - Block AI training', 'ai-content-signals' ); ?></option>
 							<option value="" <?php selected( $settings['global_ai_train'] ?? 'yes', '' ); ?>><?php esc_html_e( 'Not specified', 'ai-content-signals' ); ?></option>
 						</select>
+						<?php echo $train_ceded ? '</div>' : ''; ?>
 						<p class="description"><?php esc_html_e( 'Training or fine-tuning AI models with your content.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
@@ -574,15 +711,13 @@ function ayudawp_acs_settings_page() {
 							ayudawp_acs_training_token()
 						);
 						?>
-						<?php if ( AICS_Sibling_Visibility::is_agent_ceded( ayudawp_acs_training_token() ) ) : ?>
-							<?php // Visibility already writes a group for the token: it wins. The stored value travels in a hidden copy, see ayudawp_acs_hidden_copy(). ?>
-						<div class="ayudawp-acs-ceded">
-							<label>
-								<input type="checkbox" value="yes" <?php checked( $settings['emit_training_token'] ?? 'no', 'yes' ); ?> disabled>
-								<?php echo esc_html( $training_label ); ?>
-							</label>
-							<?php ayudawp_acs_hidden_copy( 'ayudawp_acs_settings[emit_training_token]', ( ( $settings['emit_training_token'] ?? 'no' ) === 'yes' ) ? 'yes' : 'no' ); ?>
-						</div>
+						<?php
+						// Visibility wins when it writes a group for the token in its own
+						// robots.txt rules, or takes care of the preference (3.5.0 and later).
+						$token_in_rules = AICS_Sibling_Visibility::is_agent_ceded( ayudawp_acs_training_token() );
+						ayudawp_acs_checkbox_setting( $settings, 'emit_training_token', $training_label, $token_in_rules || ayudawp_acs_piece_is_ceded( 'training_token' ) );
+						?>
+						<?php if ( $token_in_rules ) : ?>
 						<p class="description">
 							<?php
 							echo esc_html(
@@ -594,11 +729,8 @@ function ayudawp_acs_settings_page() {
 							);
 							?>
 						</p>
-						<?php else : ?>
-						<label>
-							<input type="checkbox" name="ayudawp_acs_settings[emit_training_token]" value="yes" <?php checked( $settings['emit_training_token'] ?? 'no', 'yes' ); ?>>
-							<?php echo esc_html( $training_label ); ?>
-						</label>
+						<?php elseif ( ayudawp_acs_piece_is_ceded( 'training_token' ) ) : ?>
+							<?php ayudawp_acs_ceded_badge(); ?>
 						<?php endif; ?>
 						<p class="description"><?php esc_html_e( 'A robots.txt group that Google and Microsoft have announced they will honor as your AI training preference, and that other AI companies are adopting. It is only written while AI Train is set to No.', 'ai-content-signals' ); ?></p>
 						<p class="description"><?php esc_html_e( 'Google will apply it as a block on Google-Extended unless Google-Extended has its own setting below. Google-Extended also decides whether Gemini Apps and Vertex AI may ground their answers in your content, so that use is blocked too, even if AI Input is Yes. To keep it, set AI Train to Yes for Google-Extended below, which also lets Google train on your content.', 'ai-content-signals' ); ?></p>
@@ -607,10 +739,12 @@ function ayudawp_acs_settings_page() {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Legal text', 'ai-content-signals' ); ?></th>
 					<td>
-						<label>
-							<input type="checkbox" name="ayudawp_acs_settings[include_legal_text]" value="yes" <?php checked( $settings['include_legal_text'] ?? 'yes', 'yes' ); ?>>
-							<?php esc_html_e( 'Include Content Signals Policy legal text and explanations', 'ai-content-signals' ); ?>
-						</label>
+						<?php
+						ayudawp_acs_checkbox_setting( $settings, 'include_legal_text', __( 'Include Content Signals Policy legal text and explanations', 'ai-content-signals' ), $signals_ceded, 'yes' );
+						if ( $signals_ceded ) {
+							ayudawp_acs_ceded_badge();
+						}
+						?>
 						<p class="description"><?php esc_html_e( 'Adds the full policy text with EU Directive reference and signal definitions.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
@@ -677,40 +811,51 @@ function ayudawp_acs_settings_page() {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'HTML meta tag', 'ai-content-signals' ); ?></th>
 					<td>
-						<label>
-							<input type="checkbox" name="ayudawp_acs_settings[emit_meta_tags]" value="yes" <?php checked( $settings['emit_meta_tags'] ?? 'no', 'yes' ); ?>>
-							<?php esc_html_e( 'Output a robots meta tag with noai, noimageai on the front-end', 'ai-content-signals' ); ?>
-						</label>
-						<p class="description"><?php esc_html_e( 'Adds a robots meta tag with noai, noimageai in the page head when AI training is blocked. Does not affect index/follow.', 'ai-content-signals' ); ?></p>
+						<?php
+						$noai_ceded = ayudawp_acs_piece_is_ceded( 'noai' );
+						ayudawp_acs_checkbox_setting( $settings, 'emit_meta_tags', __( 'Add noai, noimageai to the robots meta tag on the front-end', 'ai-content-signals' ), $noai_ceded );
+						if ( $noai_ceded ) {
+							ayudawp_acs_ceded_badge();
+						}
+						?>
+						<p class="description"><?php esc_html_e( 'Added to the robots meta tag in the page head when AI training is blocked. Does not affect index/follow.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'HTTP header', 'ai-content-signals' ); ?></th>
 					<td>
-						<label>
-							<input type="checkbox" name="ayudawp_acs_settings[emit_http_headers]" value="yes" <?php checked( $settings['emit_http_headers'] ?? 'no', 'yes' ); ?>>
-							<?php esc_html_e( 'Send an X-Robots-Tag: noai, noimageai response header on the front-end', 'ai-content-signals' ); ?>
-						</label>
+						<?php
+						ayudawp_acs_checkbox_setting( $settings, 'emit_http_headers', __( 'Send an X-Robots-Tag: noai, noimageai response header on the front-end', 'ai-content-signals' ), $noai_ceded );
+						if ( $noai_ceded ) {
+							ayudawp_acs_ceded_badge();
+						}
+						?>
 						<p class="description"><?php esc_html_e( 'Sent only when AI training is blocked, alongside any existing X-Robots-Tag header from other plugins.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Bing AI preferences', 'ai-content-signals' ); ?></th>
 					<td>
-						<label>
-							<input type="checkbox" name="ayudawp_acs_settings[emit_bing_preferences]" value="yes" <?php checked( $settings['emit_bing_preferences'] ?? 'no', 'yes' ); ?>>
-							<?php esc_html_e( 'Add Bing page-level AI preferences as a Bingbot meta tag and an X-Robots-Tag header', 'ai-content-signals' ); ?>
-						</label>
+						<?php
+						$bing_ceded = ayudawp_acs_piece_is_ceded( 'bing' );
+						ayudawp_acs_checkbox_setting( $settings, 'emit_bing_preferences', __( 'Add Bing page-level AI preferences as a Bingbot meta tag and an X-Robots-Tag header', 'ai-content-signals' ), $bing_ceded );
+						if ( $bing_ceded ) {
+							ayudawp_acs_ceded_badge();
+						}
+						?>
 						<p class="description"><?php esc_html_e( 'ai-training:disallow when AI Train is No, and ai-grounding:disallow when AI Input is No. Grounding means using a page to inform AI answers, such as Copilot, and Bing only accepts it per page, not in robots.txt. These preferences apply to Microsoft only.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'TDMRep file', 'ai-content-signals' ); ?></th>
 					<td>
-						<label>
-							<input type="checkbox" name="ayudawp_acs_settings[emit_tdmrep]" value="yes" <?php checked( $settings['emit_tdmrep'] ?? 'no', 'yes' ); ?>>
-							<?php esc_html_e( 'Serve a TDMRep manifest at /.well-known/tdmrep.json', 'ai-content-signals' ); ?>
-						</label>
+						<?php
+						$tdmrep_ceded = ayudawp_acs_piece_is_ceded( 'tdmrep' );
+						ayudawp_acs_checkbox_setting( $settings, 'emit_tdmrep', __( 'Serve a TDMRep manifest at /.well-known/tdmrep.json', 'ai-content-signals' ), $tdmrep_ceded );
+						if ( $tdmrep_ceded ) {
+							ayudawp_acs_ceded_badge();
+						}
+						?>
 						<p class="description"><?php esc_html_e( 'W3C Text and Data Mining Reservation Protocol. Reserves mining rights (tdm-reservation: 1) when AI training is blocked. Auto-discovered at the well-known path.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
@@ -855,7 +1000,12 @@ function ayudawp_acs_settings_page() {
 		<h2><?php esc_html_e( 'Content Signals Preview', 'ai-content-signals' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'Preview of the Content Signals code that will be added to your robots.txt file.', 'ai-content-signals' ); ?></p>
 
-		<textarea readonly rows="20" class="large-text code"><?php echo esc_textarea( ayudawp_acs_generate_preview() ); ?></textarea>
+		<?php $preview = ayudawp_acs_generate_preview(); ?>
+		<?php if ( '' === $preview ) : ?>
+		<p><?php esc_html_e( 'Nothing to add to robots.txt with the current settings.', 'ai-content-signals' ); ?></p>
+		<?php else : ?>
+		<textarea readonly rows="20" class="large-text code"><?php echo esc_textarea( $preview ); ?></textarea>
+		<?php endif; ?>
 
 		<!-- Backup & Restore Section -->
 		<h2><?php esc_html_e( 'Backup & Restore', 'ai-content-signals' ); ?></h2>

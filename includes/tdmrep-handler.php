@@ -85,6 +85,11 @@ function ayudawp_acs_tdmrep_maybe_serve() {
 		return;
 	}
 
+	// Visibility serves the manifest itself (1.5.0), earlier on the same hook.
+	if ( ayudawp_acs_piece_is_ceded( 'tdmrep' ) ) {
+		return;
+	}
+
 	nocache_headers();
 
 	// wp_send_json() sets the JSON Content-Type, prints the encoded body and exits.

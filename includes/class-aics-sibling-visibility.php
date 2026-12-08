@@ -14,26 +14,48 @@
  * that piece turned off, AI Content Signals keeps emitting it and recommends
  * turning it on there.
  *
- * What Visibility can take over from this plugin (Visibility 3.2.4):
- *   - robots:          its robots.txt editor for AI writes a Disallow group for
- *                      the AI crawlers the user picks, plus any free-form lines.
- *                      For every crawler named there, AI Content Signals writes
- *                      no group of its own. A second group for the same crawler
- *                      would be merged with Visibility's by the parser, and an
- *                      Allow rule of ours would then win the tie over its
- *                      Disallow (RFC 9309, 2.2.2).
- *   - physical_robots: its physical robots.txt mode. While it is on, creating
- *                      the physical file is Visibility's decision; this plugin
- *                      still keeps its own marked block inside the file.
+ * What Visibility can take over from this plugin:
+ *   - robots:          (3.2.4) its robots.txt editor for AI writes a Disallow
+ *                      group for the AI crawlers the user picks, plus any
+ *                      free-form lines. For every crawler named there, AI
+ *                      Content Signals writes no group of its own. A second
+ *                      group for the same crawler would be merged with
+ *                      Visibility's by the parser, and an Allow rule of ours
+ *                      would then win the tie over its Disallow (RFC 9309, 2.2.2).
+ *   - physical_robots: (3.2.4) its physical robots.txt mode. While it is on,
+ *                      creating the physical file is Visibility's decision; this
+ *                      plugin still keeps its own marked block inside the file.
+ *   - content_signals, training_token, tdmrep, noai, bing: (3.5.0) the AI usage
+ *                      signals themselves: the Content-Signal group for every
+ *                      crawler with its legal text, the __usage_ai-training
+ *                      group, the TDMRep manifest, noai/noimageai in the robots
+ *                      meta tag and the X-Robots-Tag header, and Bing's AI
+ *                      preferences. Asked piece by piece with
+ *                      Native_AEO_Pack_Ai_Signals::handles(), which is true once
+ *                      Visibility has taken charge of a piece even when it has
+ *                      nothing to send (AI training "yes" with its noai switch on
+ *                      sends no noai, and then this plugin must not add one).
+ *                      While Visibility declares the signals, the values this
+ *                      plugin still emits with (a crawler's own group, a piece
+ *                      Visibility leaves off) are Visibility's, read with
+ *                      Native_AEO_Pack_Ai_Signals::values(): the site states one
+ *                      set of signals, never two.
  *
  * Integration contract, read without a hard dependency on the sibling's classes:
  *   - Presence:  constant NATIVE_AEO_PACK_VERSION (works on the front end too).
  *   - Settings:  option `native_aeo_pack_settings`, grouped by module, through
  *                Native_AEO_Pack_Settings::get() when loaded, raw option otherwise.
- *   - robots:    module `meta_tags` on AND ( noindex.robots_block_ai OR a
- *                non-empty noindex.robots_custom ). Same condition as VigIA.
+ *   - robots:    module `meta_tags` on AND the rules name at least one crawler:
+ *                one picked in noindex.robots_block_ai, or a User-agent line in
+ *                noindex.robots_custom. Until 1.4.0 the switch alone was enough,
+ *                with an empty list too.
  *   - physical:  module `meta_tags` on AND noindex.robots_physical AND
  *                Visibility owns the root files on this site.
+ *   - signals:   Native_AEO_Pack_Ai_Signals::handles( $piece ) and ::values(),
+ *                both public static from Visibility 3.5.0, checked with
+ *                class_exists() and method_exists(). An older Visibility, or one
+ *                with the Meta Tags module off (the class is then not loaded on
+ *                the front end), takes over none of them.
  *
  * @package AIContentSignals
  * @since   1.3.4
@@ -60,6 +82,18 @@ class AICS_Sibling_Visibility {
 	const SIBLING_SLUG = 'native-aeo-pack';
 
 	/**
+	 * Visibility's class for the AI usage signals (3.5.0).
+	 */
+	const SIGNALS_CLASS = 'Native_AEO_Pack_Ai_Signals';
+
+	/**
+	 * The AI usage signal pieces Visibility can take over (3.5.0).
+	 *
+	 * @var array<int,string>
+	 */
+	private static $signal_pieces = array( 'content_signals', 'training_token', 'tdmrep', 'noai', 'bing' );
+
+	/**
 	 * Top-level modules that default to enabled in Visibility, for the raw-option
 	 * fallback. Mirrors Native_AEO_Pack_Settings::defaults()['modules'].
 	 *
@@ -68,7 +102,7 @@ class AICS_Sibling_Visibility {
 	private static $sibling_default_modules = array( 'meta_tags', 'noindex', 'sitemap', 'redirects' );
 
 	/**
-	 * Memo of the crawler tokens Visibility handles, per request.
+	 * Memo of the crawler tokens Visibility writes rules for, per request.
 	 *
 	 * @var array<int,string>|null
 	 */
@@ -93,7 +127,8 @@ class AICS_Sibling_Visibility {
 	}
 
 	/**
-	 * URL of the Visibility screen where its robots.txt options live.
+	 * URL of the Visibility screen where its robots.txt options and, from 3.5.0,
+	 * its AI usage signals live.
 	 *
 	 * @return string Empty when the slug constant is not available.
 	 */
@@ -155,19 +190,17 @@ class AICS_Sibling_Visibility {
 	}
 
 	/**
-	 * Is Visibility writing robots.txt rules for AI crawlers?
+	 * Is Visibility writing robots.txt rules for at least one AI crawler?
+	 *
+	 * Until 1.4.0 this was true with the AI block switched on and no crawler
+	 * picked, and the settings screen then said Visibility handled "0 AI
+	 * crawlers". Nothing was ceded, but the notice described a takeover that was
+	 * not happening.
 	 *
 	 * @return bool
 	 */
 	public static function emits_robots_ai() {
-		if ( ! self::is_active() || ! self::module_enabled( 'meta_tags' ) ) {
-			return false;
-		}
-
-		$block_ai = (bool) self::setting( 'noindex', 'robots_block_ai', false );
-		$custom   = trim( (string) self::setting( 'noindex', 'robots_custom', '' ) );
-
-		return $block_ai || '' !== $custom;
+		return array() !== self::named_agents();
 	}
 
 	/**
@@ -196,29 +229,89 @@ class AICS_Sibling_Visibility {
 	}
 
 	/**
+	 * Does this Visibility offer the AI usage signals (3.5.0 or later, with its
+	 * signals class loaded)?
+	 *
+	 * Used to word the settings screen: recommending "set them in Visibility" to
+	 * someone running a Visibility without them would be false.
+	 *
+	 * @since 1.5.0
+	 *
+	 * @return bool
+	 */
+	public static function offers_signals() {
+		return self::is_active()
+			&& class_exists( self::SIGNALS_CLASS )
+			&& method_exists( self::SIGNALS_CLASS, 'handles' );
+	}
+
+	/**
+	 * Has Visibility taken charge of one AI usage signal piece?
+	 *
+	 * @since 1.5.0
+	 *
+	 * @param string $piece One of self::$signal_pieces.
+	 * @return bool
+	 */
+	private static function handles_piece( $piece ) {
+		if ( ! self::offers_signals() ) {
+			return false;
+		}
+
+		return (bool) call_user_func( array( self::SIGNALS_CLASS, 'handles' ), $piece );
+	}
+
+	/**
+	 * The three signals as Visibility declares them, or null if it cannot say.
+	 *
+	 * Normalized against the closed vocabulary, so nothing Visibility stores
+	 * outside it reaches any output of this plugin.
+	 *
+	 * @since 1.5.0
+	 *
+	 * @return array{search:string,ai_input:string,ai_train:string}|null
+	 */
+	public static function signal_values() {
+		if ( ! self::offers_signals() || ! method_exists( self::SIGNALS_CLASS, 'values' ) ) {
+			return null;
+		}
+
+		$values = call_user_func( array( self::SIGNALS_CLASS, 'values' ) );
+		if ( ! is_array( $values ) ) {
+			return null;
+		}
+
+		return array(
+			'search'   => ayudawp_acs_sanitize_signal_value( $values['search'] ?? '' ),
+			'ai_input' => ayudawp_acs_sanitize_signal_value( $values['ai_input'] ?? '' ),
+			'ai_train' => ayudawp_acs_sanitize_signal_value( $values['ai_train'] ?? '' ),
+		);
+	}
+
+	/**
 	 * Should this plugin yield a piece to Visibility?
 	 *
 	 * True only while Visibility is actually doing that piece. The
 	 * `ayudawp_acs_defer_to_visibility` filter (default true) lets a site keep
 	 * this plugin's own output even then.
 	 *
-	 * @param string $signal 'robots' or 'physical_robots'.
+	 * @param string $signal 'robots', 'physical_robots', or since 1.5.0
+	 *                       'content_signals', 'training_token', 'tdmrep',
+	 *                       'noai' or 'bing'.
 	 * @return bool
 	 */
 	public static function should_defer( $signal ) {
-		switch ( $signal ) {
-			case 'robots':
-				$emits = self::emits_robots_ai();
-				break;
-			case 'physical_robots':
-				$emits = self::manages_physical_robots();
-				break;
-			default:
-				$emits = false;
-				break;
+		if ( 'robots' === $signal ) {
+			$doing = self::emits_robots_ai();
+		} elseif ( 'physical_robots' === $signal ) {
+			$doing = self::manages_physical_robots();
+		} elseif ( in_array( $signal, self::$signal_pieces, true ) ) {
+			$doing = self::handles_piece( $signal );
+		} else {
+			$doing = false;
 		}
 
-		if ( ! $emits ) {
+		if ( ! $doing ) {
 			return false;
 		}
 
@@ -229,29 +322,50 @@ class AICS_Sibling_Visibility {
 		 * to keep AI Content Signals emitting it anyway.
 		 *
 		 * @since 1.3.4
+		 * @since 1.5.0 Also for 'content_signals', 'training_token', 'tdmrep',
+		 *              'noai' and 'bing'.
 		 *
 		 * @param bool   $defer  Whether to yield to Visibility. Default true.
-		 * @param string $signal 'robots' or 'physical_robots'.
+		 * @param string $signal The piece.
 		 */
 		return (bool) apply_filters( 'ayudawp_acs_defer_to_visibility', true, $signal );
 	}
 
 	/**
-	 * Crawler tokens Visibility writes robots.txt rules for, while it does.
+	 * The name a robots.txt parser matches in a User-agent value.
+	 *
+	 * Same rule as google/robotstxt (RobotsMatcher::ExtractUserAgent): the run of
+	 * letters, "_" and "-" at the start, so "GPTBot/1.0" is read as "GPTBot".
+	 * Applied to both sides of a comparison.
+	 *
+	 * @since 1.5.0
+	 *
+	 * @param string $value User-agent value or crawler name.
+	 * @return string Empty when nothing matchable is left.
+	 */
+	public static function agent_token( $value ) {
+		return preg_match( '/^[A-Za-z_-]+/', trim( (string) $value ), $matches ) ? $matches[0] : '';
+	}
+
+	/**
+	 * Crawler tokens Visibility writes robots.txt rules for, whether or not this
+	 * plugin yields them.
 	 *
 	 * The crawlers picked in its AI block, plus every User-agent named in its
-	 * free-form lines (except the wildcard). Empty when nothing is yielded.
+	 * free-form lines (except the wildcard).
+	 *
+	 * @since 1.5.0
 	 *
 	 * @return array<int,string>
 	 */
-	public static function ceded_agents() {
+	private static function named_agents() {
 		if ( null !== self::$agents ) {
 			return self::$agents;
 		}
 
 		self::$agents = array();
 
-		if ( ! self::should_defer( 'robots' ) ) {
+		if ( ! self::is_active() || ! self::module_enabled( 'meta_tags' ) ) {
 			return self::$agents;
 		}
 
@@ -266,19 +380,30 @@ class AICS_Sibling_Visibility {
 			}
 		}
 
-		// A "#" starts a comment anywhere on a robots.txt line (RFC 9309, 2.2), so
-		// "User-agent: GPTBot # note" names GPTBot. Until 1.3.4 the comment was read
-		// as part of the token and that crawler was not ceded.
+		// Read the way google/robotstxt reads them (robots.cc, last changed 27 Feb
+		// 2026): a "#" starts a comment anywhere on the line, so
+		// "User-agent: GPTBot # note" names GPTBot (1.3.4); the key may also be
+		// written "useragent" or "user agent", typos the parser accepts on purpose
+		// (ParsedRobotsKey::KeyIsUserAgent()), which 1.4.0 and earlier did not
+		// read here; and a value starting with "*" plus a space is the wildcard.
 		$custom = (string) self::setting( 'noindex', 'robots_custom', '' );
 		foreach ( preg_split( '/\r\n|\r|\n/', $custom ) as $line ) {
-			if ( preg_match( '/^\s*User-agent\s*:\s*([^#]*?)\s*(?:#.*)?$/i', (string) $line, $matches ) && '' !== $matches[1] && '*' !== $matches[1] ) {
-				$agents[] = $matches[1];
+			if ( ! preg_match( '/^\s*user(?:-| )?agent[^:#]*:([^#]*)/i', (string) $line, $matches ) ) {
+				continue;
 			}
+
+			$value = trim( $matches[1] );
+			if ( '' === $value || preg_match( '/^\*(\s|$)/', $value ) ) {
+				continue;
+			}
+
+			$agents[] = $value;
 		}
 
 		foreach ( $agents as $agent ) {
-			if ( is_string( $agent ) && '' !== trim( $agent ) ) {
-				self::$agents[] = trim( $agent );
+			$token = is_string( $agent ) ? self::agent_token( $agent ) : '';
+			if ( '' !== $token ) {
+				self::$agents[] = $token;
 			}
 		}
 
@@ -288,16 +413,27 @@ class AICS_Sibling_Visibility {
 	}
 
 	/**
+	 * Crawler tokens Visibility writes robots.txt rules for, while it does.
+	 *
+	 * Empty when nothing is yielded.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function ceded_agents() {
+		return self::should_defer( 'robots' ) ? self::named_agents() : array();
+	}
+
+	/**
 	 * Is this crawler handled by Visibility right now?
 	 *
-	 * Compared without case, the way robots.txt parsers match user agents
-	 * (RFC 9309, 2.2.1).
+	 * Compared the way robots.txt parsers match user agents: without case
+	 * (RFC 9309, 2.2.1) and on the matchable part of the name (agent_token()).
 	 *
 	 * @param string $agent Crawler token as written in this plugin's settings.
 	 * @return bool
 	 */
 	public static function is_agent_ceded( $agent ) {
-		$agent = strtolower( trim( (string) $agent ) );
+		$agent = strtolower( self::agent_token( $agent ) );
 		if ( '' === $agent ) {
 			return false;
 		}

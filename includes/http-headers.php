@@ -27,8 +27,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 function ayudawp_acs_send_ai_headers() {
 	$settings = get_option( 'ayudawp_acs_settings', array() );
 
-	$robots = 'yes' === ( $settings['emit_http_headers'] ?? 'no' );
-	$bing   = 'yes' === ( $settings['emit_bing_preferences'] ?? 'no' );
+	// A piece Visibility takes care of (1.5.0) is left to it: it sends the same
+	// headers, and sending them twice would only repeat them.
+	$robots = 'yes' === ( $settings['emit_http_headers'] ?? 'no' ) && ! ayudawp_acs_piece_is_ceded( 'noai' );
+	$bing   = 'yes' === ( $settings['emit_bing_preferences'] ?? 'no' ) && ! ayudawp_acs_piece_is_ceded( 'bing' );
 
 	if ( ! $robots && ! $bing ) {
 		return;

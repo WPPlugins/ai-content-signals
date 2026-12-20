@@ -4,7 +4,7 @@ Tags: robots.txt, ai, cloudflare, seo, crawlers
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,7 +50,7 @@ Two more surfaces are aimed at specific readers. The shared AI training group in
 * Developer-friendly: filter hook to extend the predefined bots list
 * Works with existing robots.txt from SEO plugins
 * Automatic sitemap detection and inclusion
-* Optional extra output surfaces: HTML robots meta tag (noai, noimageai), X-Robots-Tag header, and a W3C TDMRep file at /.well-known/tdmrep.json
+* Optional extra output surfaces: HTML robots meta tag (noai, noimageai), X-Robots-Tag header, a W3C TDMRep file at /.well-known/tdmrep.json, and an ai.txt file at /ai.txt
 * Optional shared AI training group in robots.txt and Bing page-level AI preferences
 
 **Supported Bots**
@@ -123,6 +123,7 @@ Yes. From Visibility 3.5.0 on, each AI usage signal Visibility declares is left 
 * noai, noimageai in the robots meta tag and the X-Robots-Tag header
 * The Bing AI preferences
 * The TDMRep file
+* The ai.txt file, once your Visibility version serves it
 
 A value Visibility leaves unset keeps yours, and so do the pieces that depend on it. Groups for single crawlers are still written here. The settings page marks what Visibility takes care of. Turn a signal off in Visibility, or deactivate it, and this plugin writes it again.
 
@@ -181,7 +182,16 @@ Two page-level preferences Microsoft reads from a Bingbot meta tag or an `X-Robo
 * `ai-training:disallow`, sent when AI Train is No.
 * `ai-grounding:disallow`, sent when AI Input is No. Grounding means using a page to inform AI answers, such as Copilot.
 
-Bing does not accept grounding in robots.txt, so this is how your AI Input preference reaches it. Turn it on under "Bing AI preferences".
+Bing does not accept grounding in robots.txt, so this is how your AI Input preference reaches it. Turn it on under "Bing AI preferences". Bing honors these preferences from 1 February 2027, as it recrawls each page.
+
+= What is the ai.txt file? =
+
+A plain text file at `/ai.txt` that says whether your content may be used to train AI models.
+
+* It follows Spawning's format: `Disallow: /` for all agents when AI Train is No, `Allow: /` when it is Yes.
+* An IETF draft uses the same name at `/.well-known/ai.txt`, with another format. This plugin does not serve that one.
+* No major AI provider is publicly known to read ai.txt today. It is one more place where your choice is written.
+* Turn it on under "ai.txt file". A physical ai.txt file on your server takes precedence.
 
 = I turned on Search for Agents in Cloudflare and nothing gets indexed =
 
@@ -203,24 +213,20 @@ No! The plugin handles everything automatically. Just configure your preferences
 
 == Changelog ==
 
-= 1.5.0 =
-Update if you use All in One SEO: with the AI training token on or Google-Extended set to No, robots.txt could block your whole site. Also works together with Visibility 3.5.0 or later, leaving it each AI usage signal it declares, so your site states each one once.
+= 1.6.0 =
+New optional ai.txt file that follows your AI training choice. For stores, the settings explain that WooCommerce may count noai as noindex, and what AI Input set to No asks of Bing, which honors it from 1 February 2027.
 
-* New: Works together with Visibility 3.5.0 or later. Each AI usage signal Visibility declares is left to it, one by one: the Content-Signal line and rights text for all crawlers, the shared AI training group, noai in the robots meta tag and the X-Robots-Tag header, the Bing preferences and the TDMRep file. Until now both plugins could write a Content-Signal line for all crawlers in robots.txt, and the two could contradict each other.
-* New: Each value Visibility declares (search, AI input, AI training) applies here too, and a value it leaves unset keeps yours, along with the pieces that depend on it. The groups you set for single crawlers are still written by this plugin, with those values wherever a crawler has none of its own, and your global values are kept for when Visibility stops. While Visibility takes care of noai or the Bing preferences, the per-entry signals of this plugin no longer change them. Without Visibility, with an older version or with a signal turned off there, this plugin writes everything as before.
-* Improved: The settings page shows the values Visibility declares, dims the settings it takes care of and marks them. Saving the page keeps your own values.
-* Improved: With nothing left to write, robots.txt gets no empty Content Signals block. A physical robots.txt that only held the block is deleted, so the virtual one is served again. Anything else in the file is kept, a file without the block is left untouched, and no physical file is created just to hold an empty block.
-* Fix: With All in One SEO active, robots.txt could block the whole site. All in One SEO rebuilds the file after this plugin and drops the lines it does not know, so the group for all crawlers took the rules of the next group instead of its own: with the AI training token on, or Google-Extended or Applebot-Extended set to No for AI training, it came out as User-agent: * with Disallow: /, and the WordPress rules were gone. The Content-Signal lines of this plugin never reached the file either. This plugin now writes its block after All in One SEO.
-* Fix: The page head no longer has two robots meta tags. noai, noimageai now goes into the robots meta tag WordPress prints, and this plugin prints its own only when an SEO plugin removes that tag, as Rank Math and AIOSEO do.
-* Fix: A crawler named in the robots.txt lines of Visibility is now recognized however the line is written: useragent, User agent, any capitalization, or a name with a version such as Bot/2.1. Until now only User-agent was read, and those crawlers got a second group from this plugin.
-* Fix: With the AI crawler blocking of Visibility on and its list empty, the settings page no longer says that Visibility writes rules for 0 AI crawlers.
+* New: Optional ai.txt file at /ai.txt, off by default, in Spawning's format: Disallow: / for all agents when AI Train is No, Allow: / when it is Yes, and no file while it is unspecified. No major AI provider is publicly known to read it today. While Visibility serves its own ai.txt, this plugin leaves it to Visibility.
+* Improved: With WooCommerce active, the noai settings explain that the WooCommerce agent check may count noai and noimageai as noindex, but they only refuse AI training: search engines and shopping agents still get in.
+* Improved: With WooCommerce active and the Bing AI preferences on, AI Input explains what No asks of Bing: not to use your pages, product pages included, in AI answers such as Copilot. Pages stay in Bing search results, and Bing honors it from 1 February 2027.
+* Improved: The Bing AI preferences setting and its FAQ say that Bing honors them from 1 February 2027, as it recrawls each page.
 
 For older changelog entries, please check the [changelog.txt](https://plugins.svn.wordpress.org/ai-content-signals/trunk/changelog.txt) file
 
 == Upgrade Notice ==
 
-= 1.5.0 =
-Update if you use All in One SEO: with the AI training token on or Google-Extended set to No, robots.txt could block your whole site. Also works together with Visibility 3.5.0 or later, leaving it each AI usage signal it declares, so your site states each one once.
+= 1.6.0 =
+New optional ai.txt file that follows your AI training choice. For stores, the settings explain that WooCommerce may count noai as noindex, and what AI Input set to No asks of Bing, which honors it from 1 February 2027.
 
 == Support ==
 

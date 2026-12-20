@@ -209,6 +209,7 @@ function ayudawp_acs_handle_restore_defaults() {
 		'emit_meta_tags'         => 'no',
 		'emit_http_headers'      => 'no',
 		'emit_tdmrep'            => 'no',
+		'emit_ai_txt'            => 'no',
 		'emit_training_token'    => 'no',
 		'emit_bing_preferences'  => 'no',
 		'bot_settings'           => array(),

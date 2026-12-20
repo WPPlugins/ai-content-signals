@@ -64,6 +64,7 @@ function ayudawp_acs_sanitize_settings( $input ) {
 		'emit_meta_tags'         => ( isset( $input['emit_meta_tags'] ) && 'yes' === $input['emit_meta_tags'] ) ? 'yes' : 'no',
 		'emit_http_headers'      => ( isset( $input['emit_http_headers'] ) && 'yes' === $input['emit_http_headers'] ) ? 'yes' : 'no',
 		'emit_tdmrep'            => ( isset( $input['emit_tdmrep'] ) && 'yes' === $input['emit_tdmrep'] ) ? 'yes' : 'no',
+		'emit_ai_txt'            => ( isset( $input['emit_ai_txt'] ) && 'yes' === $input['emit_ai_txt'] ) ? 'yes' : 'no',
 		'emit_training_token'    => ( isset( $input['emit_training_token'] ) && 'yes' === $input['emit_training_token'] ) ? 'yes' : 'no',
 		'emit_bing_preferences'  => ( isset( $input['emit_bing_preferences'] ) && 'yes' === $input['emit_bing_preferences'] ) ? 'yes' : 'no',
 		'bot_settings'           => array(),
@@ -686,6 +687,14 @@ function ayudawp_acs_settings_page() {
 						</select>
 						<?php echo $input_ceded ? '</div>' : ''; ?>
 						<p class="description"><?php esc_html_e( 'Using content for real-time AI responses (RAG, grounding, AI Overviews).', 'ai-content-signals' ); ?></p>
+						<?php
+						// Stores only, and only while the Bing preferences go out from here:
+						// what No asks of Bing (bing.com/webmasters/help/new-ai-preferences-2t1cc16d,
+						// read on 20 Dec 2026: honored from 1 Feb 2027, as Bing recrawls).
+						if ( class_exists( 'WooCommerce' ) && ! $input_ceded && 'yes' === ( $settings['emit_bing_preferences'] ?? 'no' ) && ! ayudawp_acs_piece_is_ceded( 'bing' ) ) :
+							?>
+							<p class="description"><?php esc_html_e( 'With Bing AI preferences on, No also asks Bing not to use your pages, product pages included, to inform AI answers such as Copilot and Microsoft 365. Your pages stay in Bing search results. Bing honors it from 1 February 2027, as it recrawls each page.', 'ai-content-signals' ); ?></p>
+						<?php endif; ?>
 					</td>
 				</tr>
 				<tr>
@@ -831,6 +840,13 @@ function ayudawp_acs_settings_page() {
 						}
 						?>
 						<p class="description"><?php esc_html_e( 'Sent only when AI training is blocked, alongside any existing X-Robots-Tag header from other plugins.', 'ai-content-signals' ); ?></p>
+						<?php
+						// Same string as Visibility's, which says it instead while it takes care
+						// of noai (WooCommerce 11.4, StoreOutputChecks::restricts_indexing()).
+						if ( class_exists( 'WooCommerce' ) && ! $noai_ceded ) :
+							?>
+							<p class="description"><?php esc_html_e( 'WooCommerce\'s agent check may count noai and noimageai as noindex, but they only refuse AI training: search engines and shopping agents still get in. Keep them if you want that, even if the check fails.', 'ai-content-signals' ); ?></p>
+						<?php endif; ?>
 					</td>
 				</tr>
 				<tr>
@@ -843,7 +859,7 @@ function ayudawp_acs_settings_page() {
 							ayudawp_acs_ceded_badge();
 						}
 						?>
-						<p class="description"><?php esc_html_e( 'ai-training:disallow when AI Train is No, and ai-grounding:disallow when AI Input is No. Grounding means using a page to inform AI answers, such as Copilot, and Bing only accepts it per page, not in robots.txt. These preferences apply to Microsoft only.', 'ai-content-signals' ); ?></p>
+						<p class="description"><?php esc_html_e( 'ai-training:disallow when AI Train is No, and ai-grounding:disallow when AI Input is No. Grounding means using a page to inform AI answers, such as Copilot, and Bing only accepts it per page, not in robots.txt. These preferences apply to Microsoft only, and Bing honors them from 1 February 2027, as it recrawls each page.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -857,6 +873,19 @@ function ayudawp_acs_settings_page() {
 						}
 						?>
 						<p class="description"><?php esc_html_e( 'W3C Text and Data Mining Reservation Protocol. Reserves mining rights (tdm-reservation: 1) when AI training is blocked. Auto-discovered at the well-known path.', 'ai-content-signals' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'ai.txt file', 'ai-content-signals' ); ?></th>
+					<td>
+						<?php
+						$ai_txt_ceded = ayudawp_acs_piece_is_ceded( 'ai_txt' );
+						ayudawp_acs_checkbox_setting( $settings, 'emit_ai_txt', __( 'Serve an ai.txt file at /ai.txt', 'ai-content-signals' ), $ai_txt_ceded );
+						if ( $ai_txt_ceded ) {
+							ayudawp_acs_ceded_badge();
+						}
+						?>
+						<p class="description"><?php esc_html_e( 'Follows the AI Train setting: Disallow: / for all agents when it is No, Allow: / when it is Yes. Two specifications use this name: this file follows Spawning\'s, at the site root; an IETF draft at /.well-known/ai.txt uses another format and is not served. No major AI provider is publicly known to read ai.txt today. If your server already has a physical ai.txt file, that file is served instead.', 'ai-content-signals' ); ?></p>
 					</td>
 				</tr>
 			</table>

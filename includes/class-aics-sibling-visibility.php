@@ -40,6 +40,9 @@
  *                      Visibility leaves off) are Visibility's, read with
  *                      Native_AEO_Pack_Ai_Signals::values(): the site states one
  *                      set of signals, never two.
+ *   - ai_txt:          (1.6.0 here) the ai.txt file at /ai.txt, asked the same
+ *                      way with handles( 'ai_txt' ). A Visibility that does not
+ *                      know the piece answers false, and this plugin serves it.
  *
  * Integration contract, read without a hard dependency on the sibling's classes:
  *   - Presence:  constant NATIVE_AEO_PACK_VERSION (works on the front end too).
@@ -91,7 +94,7 @@ class AICS_Sibling_Visibility {
 	 *
 	 * @var array<int,string>
 	 */
-	private static $signal_pieces = array( 'content_signals', 'training_token', 'tdmrep', 'noai', 'bing' );
+	private static $signal_pieces = array( 'content_signals', 'training_token', 'tdmrep', 'noai', 'bing', 'ai_txt' );
 
 	/**
 	 * Top-level modules that default to enabled in Visibility, for the raw-option
@@ -297,7 +300,7 @@ class AICS_Sibling_Visibility {
 	 *
 	 * @param string $signal 'robots', 'physical_robots', or since 1.5.0
 	 *                       'content_signals', 'training_token', 'tdmrep',
-	 *                       'noai' or 'bing'.
+	 *                       'noai' or 'bing', or since 1.6.0 'ai_txt'.
 	 * @return bool
 	 */
 	public static function should_defer( $signal ) {
@@ -324,6 +327,7 @@ class AICS_Sibling_Visibility {
 		 * @since 1.3.4
 		 * @since 1.5.0 Also for 'content_signals', 'training_token', 'tdmrep',
 		 *              'noai' and 'bing'.
+		 * @since 1.6.0 Also for 'ai_txt'.
 		 *
 		 * @param bool   $defer  Whether to yield to Visibility. Default true.
 		 * @param string $signal The piece.

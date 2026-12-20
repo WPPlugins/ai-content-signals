@@ -3,6 +3,12 @@ AI Content Signals — Full changelog
 For each release, see the entries below. The latest version is always at the top.
 The current release notes also live in readme.txt under "== Changelog ==".
 
+= 1.6.0 =
+* New: Optional ai.txt file at /ai.txt, off by default, in Spawning's format: Disallow: / for all agents when AI Train is No, Allow: / when it is Yes, and no file while it is unspecified. No major AI provider is publicly known to read it today. While Visibility serves its own ai.txt, this plugin leaves it to Visibility.
+* Improved: With WooCommerce active, the noai settings explain that the WooCommerce agent check may count noai and noimageai as noindex, but they only refuse AI training: search engines and shopping agents still get in.
+* Improved: With WooCommerce active and the Bing AI preferences on, AI Input explains what No asks of Bing: not to use your pages, product pages included, in AI answers such as Copilot. Pages stay in Bing search results, and Bing honors it from 1 February 2027.
+* Improved: The Bing AI preferences setting and its FAQ say that Bing honors them from 1 February 2027, as it recrawls each page.
+
 = 1.5.0 =
 * New: Works together with Visibility 3.5.0 or later. Each AI usage signal Visibility declares is left to it, one by one: the Content-Signal line and rights text for all crawlers, the shared AI training group, noai in the robots meta tag and the X-Robots-Tag header, the Bing preferences and the TDMRep file. Until now both plugins could write a Content-Signal line for all crawlers in robots.txt, and the two could contradict each other.
 * New: Each value Visibility declares (search, AI input, AI training) applies here too, and a value it leaves unset keeps yours, along with the pieces that depend on it. The groups you set for single crawlers are still written by this plugin, with those values wherever a crawler has none of its own, and your global values are kept for when Visibility stops. While Visibility takes care of noai or the Bing preferences, the per-entry signals of this plugin no longer change them. Without Visibility, with an older version or with a signal turned off there, this plugin writes everything as before.
